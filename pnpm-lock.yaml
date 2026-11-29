@@ -231,8 +231,8 @@ importers:
         specifier: ^26.1.0
         version: 26.6.11
       '@uinaf/oxlint-config':
-        specifier: 1.0.4
-        version: 1.0.4(oxlint@1.94.0(vite-plus@1.8.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.62.1)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.1)))(tsrs@7.1.0-beta.tsrs4)(vite-plus@1.8.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.62.1)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.1))
+        specifier: 1.0.5
+        version: 1.0.5(oxlint@1.94.0(vite-plus@1.8.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.62.1)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.1)))(tsrs@7.1.0-beta.tsrs4)(vite-plus@1.8.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.62.1)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.1))
       '@uinaf/skillcheck':
         specifier: 1.7.7
         version: 1.7.7
@@ -1326,8 +1326,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@uinaf/oxlint-config@1.0.4':
-    resolution: {integrity: sha512-NEkxfb/ubwk5tmEdXA7W5MFZfgLOx+SW6Z+6WP+CUliNyQa1fGP04W9DDYyiest2soAcKX3GuIcJ/c5Z0dN38g==}
+  '@uinaf/oxlint-config@1.0.5':
+    resolution: {integrity: sha512-1Aw3el4CUhaakW7Qjc5s2ryDjOZ8TUMkI0rGjnkBRBDzajeyZAH71kNYDYQlMMqzVeMc5pjcWgnolaYtmA9QUw==}
     engines: {node: ^22.18.0 || >=24.0.0}
     peerDependencies:
       oxlint: '>=1.94.0'
@@ -2735,7 +2735,7 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@uinaf/oxlint-config@1.0.4(oxlint@1.94.0(vite-plus@1.8.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.62.1)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.1)))(tsrs@7.1.0-beta.tsrs4)(vite-plus@1.8.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.62.1)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.1))':
+  '@uinaf/oxlint-config@1.0.5(oxlint@1.94.0(vite-plus@1.8.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.62.1)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.1)))(tsrs@7.1.0-beta.tsrs4)(vite-plus@1.8.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.62.1)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.1))':
     dependencies:
       '@cloudflare/oxlint-config': 0.2.0(oxlint@1.94.0(vite-plus@1.8.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.62.1)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.1)))(tsrs@7.1.0-beta.tsrs4)(vite-plus@1.8.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.62.1)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.1))
       '@uinaf/oxlint-plugin-no-comments': 1.2.0
