@@ -59,7 +59,7 @@
   "devDependencies": {
     "@effect/tsgo": "0.74.1",
     "@effect/vitest": "4.1.5",
-    "@putdotio/sdk": "18.0.0",
+    "@putdotio/sdk": "18.0.1",
     "@types/node": "^26.1.0",
     "@uinaf/oxlint-config": "1.0.5",
     "@uinaf/skillcheck": "1.7.7",
