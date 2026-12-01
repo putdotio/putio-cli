@@ -69,11 +69,14 @@ void instance.init({
 const defaultLocale: SupportedLocale = "en";
 
 export const createTranslator = (locale: SupportedLocale = defaultLocale) => {
-  return <K extends StringKey>(key: K, params?: StringParams<K>) =>
-    instance.t(key, {
+  return <K extends StringKey>(key: K, params?: StringParams<K>): string => {
+    const catalogKey: string = key;
+
+    return instance.t(catalogKey, {
       lng: locale,
       ...params,
     });
+  };
 };
 
 export const translate = createTranslator();
