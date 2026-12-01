@@ -28,7 +28,7 @@ jobs:
   verify:
     if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
     name: Verify CLI
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 20
     permissions:
       contents: read
@@ -402,7 +402,7 @@ jobs:
       - release
       - build-unix-binaries
       - build-windows-binary
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 10
     environment:
       name: release
@@ -451,7 +451,7 @@ jobs:
     needs:
       - release
       - finalize-release
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     environment:
       name: release
