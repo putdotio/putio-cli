@@ -3,15 +3,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 
-import type {
-  BaseTransportOptions,
-  ErrorEvent,
-  Event,
-  EventEnvelope,
-  ServerRuntimeClientOptions,
-} from "@sentry/core";
+import type { BaseTransportOptions, ErrorEvent, Event, EventEnvelope } from "@sentry/core";
 import {
-  ServerRuntimeClient,
   captureEvent,
   createEnvelope,
   createTransport,
@@ -20,6 +13,8 @@ import {
   parseEnvelope,
   serializeEnvelope,
 } from "@sentry/core";
+import { ServerRuntimeClient } from "@sentry/core/server";
+import type { ServerRuntimeClientOptions } from "@sentry/core/server";
 import { Context, Layer, Option, Predicate, Schema } from "effect";
 import packageJson from "../../package.json";
 
