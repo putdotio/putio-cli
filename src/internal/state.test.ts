@@ -257,7 +257,7 @@ describe("resolveConfigPath", () => {
       );
 
     await Effect.runPromise(provideConfig(setTelemetryEnabled(false)));
-    await expect(Effect.runPromise(provideConfig(getTelemetryStatus))).resolves.toEqual({
+    await expect(Effect.runPromise(provideConfig(getTelemetryStatus()))).resolves.toEqual({
       configPath,
       enabled: false,
     });
@@ -684,7 +684,7 @@ describe("resolveConfigPath", () => {
     );
 
     const result = await Effect.runPromise(
-      listProfiles.pipe(
+      listProfiles().pipe(
         Effect.provideService(
           ConfigProvider.ConfigProvider,
           ConfigProvider.fromUnknown({
@@ -732,7 +732,7 @@ describe("resolveConfigPath", () => {
     );
 
     const result = await Effect.runPromise(
-      listProfiles.pipe(
+      listProfiles().pipe(
         Effect.provideService(
           ConfigProvider.ConfigProvider,
           ConfigProvider.fromUnknown({
@@ -780,7 +780,7 @@ describe("resolveConfigPath", () => {
     );
 
     const exit = await Effect.runPromiseExit(
-      listProfiles.pipe(
+      listProfiles().pipe(
         Effect.provideService(
           ConfigProvider.ConfigProvider,
           ConfigProvider.fromUnknown({

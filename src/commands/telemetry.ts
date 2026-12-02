@@ -22,7 +22,7 @@ const renderTelemetryStatus = (status: TelemetryStatus) =>
   ].join("\n");
 
 const telemetryStatus = Command.make("status", { output: outputOption }, ({ output }) =>
-  Effect.flatMap(getTelemetryStatus, (status) =>
+  Effect.flatMap(getTelemetryStatus(), (status) =>
     writeOutput(status, getOption(output), renderTelemetryStatus),
   ),
 );

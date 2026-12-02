@@ -26,17 +26,14 @@ const AuthMethodSchema = Schema.Literals(["device", "token"] as const);
 
 export type AuthMethod = Schema.Schema.Type<typeof AuthMethodSchema>;
 
-/** @internal */
 export const PutioCliProfileConfigSchema = Schema.Struct({
   api_base_url: Schema.optional(Schema.NonEmptyString),
   auth_method: Schema.optional(AuthMethodSchema),
   auth_token: Schema.optional(Schema.NonEmptyString),
 });
 
-/** @internal */
 export type PutioCliProfileConfig = Schema.Schema.Type<typeof PutioCliProfileConfigSchema>;
 
-/** @internal */
 export const PutioCliConfigSchema = Schema.Struct({
   api_base_url: Schema.NonEmptyString,
   auth_method: Schema.optional(AuthMethodSchema),
@@ -46,10 +43,8 @@ export const PutioCliConfigSchema = Schema.Struct({
   telemetry_disabled: Schema.optional(Schema.Boolean),
 });
 
-/** @internal */
 export type PutioCliConfig = Schema.Schema.Type<typeof PutioCliConfigSchema>;
 
-/** @internal */
 export const ResolvedAuthStateSchema = Schema.Struct({
   apiBaseUrl: Schema.NonEmptyString,
   configPath: Schema.NonEmptyString,
@@ -58,10 +53,8 @@ export const ResolvedAuthStateSchema = Schema.Struct({
   token: Schema.Redacted(Schema.NonEmptyString),
 });
 
-/** @internal */
 export type ResolvedAuthState = Schema.Schema.Type<typeof ResolvedAuthStateSchema>;
 
-/** @internal */
 export const AuthStatusSchema = Schema.Struct({
   apiBaseUrl: Schema.NonEmptyString,
   authMethod: Schema.NullOr(AuthMethodSchema),
@@ -72,10 +65,8 @@ export const AuthStatusSchema = Schema.Struct({
   source: Schema.NullOr(Schema.Literals(["env", "config", "profile"] as const)),
 });
 
-/** @internal */
 export type AuthStatus = Schema.Schema.Type<typeof AuthStatusSchema>;
 
-/** @internal */
 export const AuthProfileSummarySchema = Schema.Struct({
   apiBaseUrl: Schema.NonEmptyString,
   authMethod: Schema.NullOr(AuthMethodSchema),
@@ -84,20 +75,16 @@ export const AuthProfileSummarySchema = Schema.Struct({
   name: Schema.NonEmptyString,
 });
 
-/** @internal */
 export type AuthProfileSummary = Schema.Schema.Type<typeof AuthProfileSummarySchema>;
 
-/** @internal */
 export const AuthProfileListSchema = Schema.Struct({
   configPath: Schema.NonEmptyString,
   defaultProfile: Schema.NullOr(Schema.NonEmptyString),
   profiles: Schema.Array(AuthProfileSummarySchema),
 });
 
-/** @internal */
 export type AuthProfileList = Schema.Schema.Type<typeof AuthProfileListSchema>;
 
-/** @internal */
 export class AuthStateError extends Data.TaggedError("AuthStateError")<{
   readonly message: string;
   readonly cause?: unknown;
@@ -121,7 +108,6 @@ type PersistedAuthInput = {
   readonly token: string;
 };
 
-/** @internal */
 export type CliStateService = {
   readonly getTelemetryStatus: Effect.Effect<TelemetryStatus, CliStateFailure>;
   readonly loadPersistedState: (
@@ -167,7 +153,6 @@ export type CliStateService = {
   ) => Effect.Effect<{ readonly configPath: string; readonly profile: string }, CliStateFailure>;
 };
 
-/** @internal */
 export class CliState extends Context.Service<CliState, CliStateService>()(
   "@putdotio/cli/CliState",
 ) {}
@@ -198,7 +183,6 @@ const findInvalidProfileName = (state: PutioCliConfig) =>
     (name) => name !== undefined && Option.isNone(parseAuthProfileName(name)),
   );
 
-/** @internal */
 export const parsePersistedConfig = (raw: string): Result.Result<PutioCliConfig, AuthStateError> =>
   Result.flatMap(
     Result.mapError(
@@ -273,7 +257,6 @@ const noTokenForProfile = (profile: string) =>
     message: `No put.io token is configured for profile \`${profile}\`. Set PUTIO_CLI_TOKEN or run \`putio auth login --profile ${profile}\`.`,
   });
 
-/** @internal */
 export const CliStateLive = Layer.effect(
   CliState,
   Effect.gen(function* () {
@@ -815,42 +798,34 @@ export const CliStateLive = Layer.effect(
   }),
 );
 
-/** @internal */
 export const loadPersistedState = (configPath?: string) =>
   CliState.use((state) => state.loadPersistedState(configPath));
 
-/** @internal */
 export const savePersistedState = (
   state: PersistedAuthInput,
   configPath?: string,
   selection?: AuthProfileSelection,
 ) => CliState.use((cliState) => cliState.savePersistedState(state, configPath, selection));
 
-/** @internal */
 export const clearPersistedState = (configPath?: string, selection?: AuthProfileSelection) =>
   CliState.use((state) => state.clearPersistedState(configPath, selection));
 
-/** @internal */
 export const getAuthStatus = (selection?: AuthProfileSelection) =>
   CliState.use((state) => state.getAuthStatus(selection));
 
-/** @internal */
-export const getTelemetryStatus = CliState.use((state) => state.getTelemetryStatus);
+// oxlint-disable-next-line effecttsgo/lazy-effect -- package root export keeps its call shape until the next major
+export const getTelemetryStatus = () => CliState.use((state) => state.getTelemetryStatus);
 
-/** @internal */
-export const listProfiles = CliState.use((state) => state.listProfiles);
+// oxlint-disable-next-line effecttsgo/lazy-effect -- package root export keeps its call shape until the next major
+export const listProfiles = () => CliState.use((state) => state.listProfiles);
 
-/** @internal */
 export const removeProfile = (profile: string) =>
   CliState.use((state) => state.removeProfile(profile));
 
-/** @internal */
 export const resolveAuthState = (selection?: AuthProfileSelection) =>
   CliState.use((state) => state.resolveAuthState(selection));
 
-/** @internal */
 export const setTelemetryEnabled = (enabled: boolean) =>
   CliState.use((state) => state.setTelemetryEnabled(enabled));
 
-/** @internal */
 export const useProfile = (profile: string) => CliState.use((state) => state.useProfile(profile));

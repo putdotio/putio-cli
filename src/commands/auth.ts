@@ -125,10 +125,15 @@ const waitForOpenShortcut = (url: string) =>
     }
   }).pipe(Effect.catchIf(Cause.isDone, () => Effect.succeed(false)));
 
+const resolveProfileArgument = (profile: string) =>
+  validateAuthProfileName(profile).pipe(
+    Effect.mapError((error) => new CliCommandInputError({ message: error.message })),
+  );
+
 const resolveProfileOption = (profile: Option.Option<string>) =>
   Option.match(profile, {
     onNone: () => Effect.undefined,
-    onSome: validateAuthProfileName,
+    onSome: resolveProfileArgument,
   });
 
 const TOKEN_FLAGS = ["--token", "--token-stdin"] as const;
@@ -512,7 +517,7 @@ const authApprove = Command.make(
 
 const authProfilesList = Command.make("list", { output: outputOption }, ({ output }) =>
   Effect.gen(function* () {
-    const result = yield* listProfiles;
+    const result = yield* listProfiles();
 
     yield* writeOutput(result, getOption(output), (value) =>
       value.profiles.length === 0
@@ -537,7 +542,7 @@ const authProfilesUse = Command.make(
   { output: outputOption, profile: profileArgument },
   ({ output, profile }) =>
     Effect.gen(function* () {
-      const result = yield* useProfile(profile);
+      const result = yield* useProfile(yield* resolveProfileArgument(profile));
 
       yield* writeOutput(result, getOption(output), (value) =>
         translate("cli.auth.profiles.used", { profile: value.profile }),
@@ -550,7 +555,7 @@ const authProfilesRemove = Command.make(
   { output: outputOption, profile: profileArgument },
   ({ output, profile }) =>
     Effect.gen(function* () {
-      const result = yield* removeProfile(profile);
+      const result = yield* removeProfile(yield* resolveProfileArgument(profile));
 
       yield* writeOutput(result, getOption(output), (value) =>
         value.removed
