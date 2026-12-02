@@ -78,6 +78,6 @@
   },
   "packageManager": "pnpm@12.25.1",
   "inlinedDependencies": {
-    "@putdotio/sdk": "18.0.1"
+    "@putdotio/sdk": "18.1.0"
   }
 }
