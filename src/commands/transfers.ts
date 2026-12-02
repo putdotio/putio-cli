@@ -173,27 +173,27 @@ const transfersList = Command.make(
 
       const perPageValue = Option.getOrElse(perPage, () => 20);
 
-      const result = yield* withTerminalLoader(
-        {
-          message: translate("cli.transfers.command.loading"),
-          output: controls.output,
-        },
-        withAuthedSdk(({ sdk }) =>
-          sdk.transfers.list({
-            per_page: perPageValue,
-          }),
-        ),
-      );
+      yield* withAuthedSdk(({ sdk }) =>
+        Effect.gen(function* () {
+          const result = yield* withTerminalLoader(
+            {
+              message: translate("cli.transfers.command.loading"),
+              output: controls.output,
+            },
+            sdk.transfers.list({ per_page: perPageValue }),
+          );
 
-      yield* writeReadPages({
-        command: "transfers list",
-        continueWithCursor: (cursor) =>
-          withAuthedSdk(({ sdk }) => sdk.transfers.continue(cursor, { per_page: perPageValue })),
-        controls,
-        initial: result,
-        itemKey: "transfers",
-        renderTerminalValue: renderTransfersTerminal,
-      });
+          yield* writeReadPages({
+            command: "transfers list",
+            continueWithCursor: (cursor) =>
+              sdk.transfers.continue(cursor, { per_page: perPageValue }),
+            controls,
+            initial: result,
+            itemKey: "transfers",
+            renderTerminalValue: renderTransfersTerminal,
+          });
+        }),
+      );
     }),
 );
 

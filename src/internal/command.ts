@@ -219,6 +219,12 @@ export function defineChoiceOption<const A extends ReadonlyArray<string>>(
 
 export const getOption = <A>(option: Option.Option<A>) => Option.getOrUndefined(option);
 
+export const NonBlankStringSchema = Schema.String.check(
+  Schema.makeFilter((value) =>
+    value.trim().length > 0 ? undefined : "Expected a non-empty string",
+  ),
+);
+
 export const IdSchema = Schema.Int.check(Schema.isGreaterThan(0));
 export const ParentIdSchema = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 export const NonEmptyIdsSchema = Schema.Array(IdSchema).check(Schema.isNonEmpty());
@@ -822,7 +828,7 @@ export const withAuthedUploadSdk = <A, E, R>(program: AuthedSdkProgram<A, E, R>)
   Effect.gen(function* () {
     const auth = yield* resolveAuthState();
 
-    const runtime = yield* resolveCliRuntimeConfig();
+    const runtime = yield* resolveCliRuntimeConfig;
 
     const uploadBaseUrl =
       runtime.uploadBaseUrl ??

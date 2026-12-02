@@ -21,8 +21,6 @@ import {
 } from "./env.js";
 import { PUTIO_CLI_APP_ID } from "./constants.js";
 
-const NonEmptyStringSchema = Schema.String.check(Schema.isNonEmpty());
-
 const ConfigStringFieldSchema = Schema.Struct({
   required: Schema.Boolean,
   type: Schema.Literal("string"),
@@ -51,7 +49,7 @@ const AutomationContractSchema = Schema.Struct({
   schemaIntrospection: Schema.Boolean,
   secretRedaction: Schema.Boolean,
   structuredErrorMetadata: Schema.Boolean,
-  streamingReadCommands: Schema.Array(NonEmptyStringSchema),
+  streamingReadCommands: Schema.Array(Schema.NonEmptyString),
   supportedOutputModes: Schema.Array(SupportedOutputModeSchema),
   untrustedTextAnnotations: Schema.Boolean,
 });
@@ -59,14 +57,14 @@ const AutomationContractSchema = Schema.Struct({
 const CliMetadataSchema = Schema.Struct({
   automation: AutomationContractSchema,
   auth: Schema.Struct({
-    apiBaseUrlEnv: NonEmptyStringSchema,
-    uploadBaseUrlEnv: NonEmptyStringSchema,
-    envPrecedence: Schema.Array(NonEmptyStringSchema),
-    loginAppId: NonEmptyStringSchema,
-    loginClientNameEnv: NonEmptyStringSchema,
+    apiBaseUrlEnv: Schema.NonEmptyString,
+    uploadBaseUrlEnv: Schema.NonEmptyString,
+    envPrecedence: Schema.Array(Schema.NonEmptyString),
+    loginAppId: Schema.NonEmptyString,
+    loginClientNameEnv: Schema.NonEmptyString,
     loginOpensBrowserByDefault: Schema.Boolean,
-    loginWebAppUrlEnv: NonEmptyStringSchema,
-    persistedConfigEnv: NonEmptyStringSchema,
+    loginWebAppUrlEnv: Schema.NonEmptyString,
+    persistedConfigEnv: Schema.NonEmptyString,
     [PERSISTED_CONFIG_CONTRACT_KEY]: Schema.Struct({
       api_base_url: ConfigStringFieldSchema,
       auth_token: ConfigStringFieldSchema,
@@ -78,12 +76,12 @@ const CliMetadataSchema = Schema.Struct({
       }),
       telemetry_disabled: ConfigBooleanFieldSchema,
     }),
-    profileEnv: NonEmptyStringSchema,
+    profileEnv: Schema.NonEmptyString,
   }),
-  binary: NonEmptyStringSchema,
+  binary: Schema.NonEmptyString,
   commands: Schema.Array(CommandDescriptorSchema),
   crashReporting: Schema.Struct({
-    capturedFields: Schema.Array(NonEmptyStringSchema),
+    capturedFields: Schema.Array(Schema.NonEmptyString),
     defaultEnabled: Schema.Literal(true),
     disabledReason: Schema.NullOr(
       Schema.Literals([
@@ -101,9 +99,9 @@ const CliMetadataSchema = Schema.Struct({
     provider: Schema.Literal("Sentry"),
     statusCommand: Schema.Literal("telemetry status"),
   }),
-  name: NonEmptyStringSchema,
+  name: Schema.NonEmptyString,
   output: CliOutputContractSchema,
-  version: NonEmptyStringSchema,
+  version: Schema.NonEmptyString,
 });
 
 export type CliMetadata = Schema.Schema.Type<typeof CliMetadataSchema>;

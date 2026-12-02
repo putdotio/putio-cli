@@ -1,6 +1,6 @@
 import { createPutioSdkEffectClient, putioSdkLiveLayer } from "@putdotio/sdk";
 import type { PutioSdkContext } from "@putdotio/sdk";
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Redacted } from "effect";
 
 export type CliSdkClient = ReturnType<typeof createPutioSdkEffectClient>;
 
@@ -10,7 +10,7 @@ export type CliSdkService = {
   readonly client: CliSdkClient;
   readonly provide: <A, E, R>(
     config: {
-      readonly token?: string;
+      readonly token?: Redacted.Redacted<string>;
       readonly apiBaseUrl?: string;
       readonly uploadBaseUrl?: string;
     },
@@ -26,7 +26,7 @@ const makeCliSdk = (): CliSdkService => ({
     program.pipe(
       Effect.provide(
         putioSdkLiveLayer({
-          accessToken: config.token,
+          accessToken: config.token === undefined ? undefined : Redacted.value(config.token),
           baseUrl: config.apiBaseUrl,
           uploadBaseUrl: config.uploadBaseUrl,
         }),
@@ -38,7 +38,6 @@ export const CliSdkLive = Layer.succeed(CliSdk, makeCliSdk());
 
 export const provideSdk = <A, E, R>(
   config: {
-    readonly token?: string;
     readonly apiBaseUrl?: string;
   },
   program: Effect.Effect<A, E, R>,

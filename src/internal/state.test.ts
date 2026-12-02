@@ -2,15 +2,27 @@ import { lstat, mkdtemp, readFile, rm, stat, symlink, utimes, writeFile } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { Cause, ConfigProvider, Effect, Exit, FileSystem, Option, PlatformError } from "effect";
+import {
+  Cause,
+  ConfigProvider,
+  Effect,
+  Exit,
+  FileSystem,
+  Layer,
+  Option,
+  PlatformError,
+  Redacted,
+  Result,
+} from "effect";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { makeCliAppLayer } from "./app-layer.js";
-import { buildConfigPath } from "./config.js";
-import { makeCliRuntime } from "./runtime.js";
+import { buildConfigPath, CliConfigLive } from "./config.js";
+import { CliRuntime, makeCliRuntime } from "./runtime.js";
 import {
   AuthStateError,
   CliState,
+  CliStateLive,
   clearPersistedState,
   getAuthStatus,
   getTelemetryStatus,
@@ -166,7 +178,7 @@ describe("resolveConfigPath", () => {
 
     expect(exits.filter(Exit.isFailure)).toEqual([]);
 
-    const persisted = parsePersistedConfig(await readFile(configPath, "utf8"));
+    const persisted = Result.getOrThrow(parsePersistedConfig(await readFile(configPath, "utf8")));
 
     expect(persisted.telemetry_disabled).toBe(true);
     expect(Object.keys(persisted.profiles ?? {}).sort()).toEqual([...profileNames].sort());
@@ -194,7 +206,7 @@ describe("resolveConfigPath", () => {
     );
 
     expect((await lstat(configPath)).isSymbolicLink()).toBe(true);
-    expect(parsePersistedConfig(await readFile(targetPath, "utf8"))).toEqual({
+    expect(Result.getOrThrow(parsePersistedConfig(await readFile(targetPath, "utf8")))).toEqual({
       api_base_url: "https://api.put.io",
       auth_token: "stored-token",
       telemetry_disabled: true,
@@ -219,7 +231,10 @@ describe("resolveConfigPath", () => {
       ),
     );
 
-    expect(parsePersistedConfig(await readFile(configPath, "utf8")).telemetry_disabled).toBe(true);
+    expect(
+      Result.getOrThrow(parsePersistedConfig(await readFile(configPath, "utf8")))
+        .telemetry_disabled,
+    ).toBe(true);
     await expect(stat(lockPath)).rejects.toThrow();
   });
 
@@ -242,7 +257,7 @@ describe("resolveConfigPath", () => {
       );
 
     await Effect.runPromise(provideConfig(setTelemetryEnabled(false)));
-    await expect(Effect.runPromise(provideConfig(getTelemetryStatus()))).resolves.toEqual({
+    await expect(Effect.runPromise(provideConfig(getTelemetryStatus))).resolves.toEqual({
       configPath,
       enabled: false,
     });
@@ -295,8 +310,14 @@ describe("resolveConfigPath", () => {
         },
         "/tmp/putio-cli/config.json",
       ).pipe(
-        Effect.provideService(FileSystem.FileSystem, fileSystem),
-        Effect.provide(makeCliAppLayer(makeCliRuntime())),
+        Effect.provide(
+          CliStateLive.pipe(
+            Layer.provide(
+              Layer.mergeAll(Layer.succeed(FileSystem.FileSystem, fileSystem), CliConfigLive),
+            ),
+            Layer.provide(Layer.succeed(CliRuntime, makeCliRuntime())),
+          ),
+        ),
       ),
     );
 
@@ -527,7 +548,7 @@ describe("resolveConfigPath", () => {
       ),
     );
 
-    expect(authState).toEqual({
+    expect({ ...authState, token: Redacted.value(authState.token) }).toEqual({
       token: "profile-token",
       source: "profile",
       apiBaseUrl: "https://staging.put.io",
@@ -566,7 +587,7 @@ describe("resolveConfigPath", () => {
       ),
     );
 
-    expect(authState).toEqual({
+    expect({ ...authState, token: Redacted.value(authState.token) }).toEqual({
       token: "profile-token",
       source: "profile",
       apiBaseUrl: "https://staging.put.io",
@@ -610,13 +631,14 @@ describe("resolveConfigPath", () => {
       ),
     );
 
-    expect(authState).toEqual({
+    expect({ ...authState, token: Redacted.value(authState.token) }).toEqual({
       token: "env-token",
       source: "env",
       apiBaseUrl: "https://api.put.io",
       configPath,
       profile: "automation",
     });
+    expect(`${JSON.stringify(authState)} ${String(authState.token)}`).not.toContain("env-token");
 
     const status = await Effect.runPromise(
       getAuthStatus().pipe(
@@ -662,7 +684,7 @@ describe("resolveConfigPath", () => {
     );
 
     const result = await Effect.runPromise(
-      listProfiles().pipe(
+      listProfiles.pipe(
         Effect.provideService(
           ConfigProvider.ConfigProvider,
           ConfigProvider.fromUnknown({
@@ -710,7 +732,7 @@ describe("resolveConfigPath", () => {
     );
 
     const result = await Effect.runPromise(
-      listProfiles().pipe(
+      listProfiles.pipe(
         Effect.provideService(
           ConfigProvider.ConfigProvider,
           ConfigProvider.fromUnknown({
@@ -758,7 +780,7 @@ describe("resolveConfigPath", () => {
     );
 
     const exit = await Effect.runPromiseExit(
-      listProfiles().pipe(
+      listProfiles.pipe(
         Effect.provideService(
           ConfigProvider.ConfigProvider,
           ConfigProvider.fromUnknown({
@@ -972,7 +994,7 @@ describe("resolveConfigPath", () => {
       ),
     );
 
-    expect(authState).toEqual({
+    expect({ ...authState, token: Redacted.value(authState.token) }).toEqual({
       token: "stored-token",
       source: "config",
       apiBaseUrl: "https://api.put.io",

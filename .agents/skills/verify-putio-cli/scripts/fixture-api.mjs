@@ -67,6 +67,7 @@ const accountInfo = {
     locale: null,
     login_mails_enabled: false,
     next_episode: false,
+    played_threshold_percent: 90,
     product_analytics_enabled: false,
     pushover_token: null,
     show_optimistic_usage: false,

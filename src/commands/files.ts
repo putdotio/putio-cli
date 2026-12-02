@@ -28,6 +28,7 @@ import {
   writeReadOutput,
   writeReadPages,
   checkCommandInput,
+  NonBlankStringSchema,
 } from "../internal/command.js";
 import {
   dryRunFlag,
@@ -113,12 +114,6 @@ const hlsFileIdArgument = Argument.Int("file-id");
 const startFromFileIdArgument = Argument.Int("file-id");
 const optionalStartFromFileIdArgument = startFromFileIdArgument.pipe(Argument.optional);
 const optionalStartFromTimeArgument = Argument.Int("seconds").pipe(Argument.optional);
-
-const NonBlankStringSchema = Schema.String.check(
-  Schema.makeFilter((value) =>
-    value.trim().length > 0 ? undefined : "Expected a non-empty string",
-  ),
-);
 
 const NonNegativeIntegerSchema = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 
@@ -315,23 +310,26 @@ const filesList = Command.make(
         total: 1,
       } as const;
 
-      const result = yield* withTerminalLoader(
-        {
-          message: translate("cli.files.command.loading"),
-          output: controls.output,
-        },
-        withAuthedSdk(({ sdk }) => sdk.files.list(parent, query)),
-      );
+      yield* withAuthedSdk(({ sdk }) =>
+        Effect.gen(function* () {
+          const result = yield* withTerminalLoader(
+            {
+              message: translate("cli.files.command.loading"),
+              output: controls.output,
+            },
+            sdk.files.list(parent, query),
+          );
 
-      yield* writeReadPages({
-        command: "files list",
-        continueWithCursor: (cursor) =>
-          withAuthedSdk(({ sdk }) => sdk.files.continue(cursor, { per_page: perPageValue })),
-        controls,
-        initial: result,
-        itemKey: "files",
-        renderTerminalValue: renderFilesTerminal,
-      });
+          yield* writeReadPages({
+            command: "files list",
+            continueWithCursor: (cursor) => sdk.files.continue(cursor, { per_page: perPageValue }),
+            controls,
+            initial: result,
+            itemKey: "files",
+            renderTerminalValue: renderFilesTerminal,
+          });
+        }),
+      );
     }),
 );
 
@@ -637,23 +635,27 @@ const filesSearchCommand = Command.make(
         query,
       } as const;
 
-      const result = yield* withTerminalLoader(
-        {
-          message: translate("cli.files.command.searching", { query }),
-          output: controls.output,
-        },
-        withAuthedSdk(({ sdk }) => sdk.files.search(searchQuery)),
-      );
+      yield* withAuthedSdk(({ sdk }) =>
+        Effect.gen(function* () {
+          const result = yield* withTerminalLoader(
+            {
+              message: translate("cli.files.command.searching", { query }),
+              output: controls.output,
+            },
+            sdk.files.search(searchQuery),
+          );
 
-      yield* writeReadPages({
-        command: "files search",
-        continueWithCursor: (cursor) =>
-          withAuthedSdk(({ sdk }) => sdk.files.continueSearch(cursor, { per_page: perPageValue })),
-        controls,
-        initial: result,
-        itemKey: "files",
-        renderTerminalValue: renderFilesTerminal,
-      });
+          yield* writeReadPages({
+            command: "files search",
+            continueWithCursor: (cursor) =>
+              sdk.files.continueSearch(cursor, { per_page: perPageValue }),
+            controls,
+            initial: result,
+            itemKey: "files",
+            renderTerminalValue: renderFilesTerminal,
+          });
+        }),
+      );
     }),
 );
 

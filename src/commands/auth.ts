@@ -21,10 +21,7 @@ import {
   resolveAuthFlowConfig,
   waitForDeviceToken,
 } from "../internal/auth-flow.js";
-import {
-  AUTH_PROFILE_NAME_DESCRIPTION,
-  normalizeAuthProfileName,
-} from "../internal/auth-profile.js";
+import { AUTH_PROFILE_NAME_DESCRIPTION } from "../internal/auth-profile.js";
 import {
   defineBooleanOption,
   defineIntegerOption,
@@ -39,6 +36,7 @@ import {
   writeDryRunPlan,
   CliCommandInputError,
   checkCommandInput,
+  NonBlankStringSchema,
 } from "../internal/command.js";
 import {
   dryRunFlag,
@@ -61,6 +59,7 @@ import {
   removeProfile,
   savePersistedState,
   useProfile,
+  validateAuthProfileName,
 } from "../internal/state.js";
 import type { AuthStatus } from "../internal/state.js";
 import {
@@ -101,12 +100,6 @@ const profileCommandArgument = stringArgument("profile", {
   required: true,
 });
 
-const NonBlankStringSchema = Schema.String.check(
-  Schema.makeFilter((value) =>
-    value.trim().length > 0 ? undefined : "Expected a non-empty string",
-  ),
-);
-
 const AuthApproveInputSchema = Schema.Struct({
   code: NonBlankStringSchema,
 });
@@ -132,33 +125,11 @@ const waitForOpenShortcut = (url: string) =>
     }
   }).pipe(Effect.catchIf(Cause.isDone, () => Effect.succeed(false)));
 
-const resolveProfileInput = (profile: Option.Option<string>) =>
+const resolveProfileOption = (profile: Option.Option<string>) =>
   Option.match(profile, {
-    onNone: () => undefined,
-    onSome: (value) => {
-      const normalized = normalizeAuthProfileName(value);
-
-      if (normalized === null) {
-        throw new CliCommandInputError({
-          message: `Invalid auth profile \`${value}\`. ${AUTH_PROFILE_NAME_DESCRIPTION}`,
-        });
-      }
-
-      return normalized;
-    },
+    onNone: () => Effect.undefined,
+    onSome: validateAuthProfileName,
   });
-
-const validateProfileArgument = (profile: string) => {
-  const normalized = normalizeAuthProfileName(profile);
-
-  if (normalized === null) {
-    throw new CliCommandInputError({
-      message: `Invalid auth profile \`${profile}\`. ${AUTH_PROFILE_NAME_DESCRIPTION}`,
-    });
-  }
-
-  return normalized;
-};
 
 const TOKEN_FLAGS = ["--token", "--token-stdin"] as const;
 
@@ -236,10 +207,10 @@ const loginWithExistingToken = (options: {
   readonly source: "prompt" | "stdin";
 }) =>
   Effect.gen(function* () {
-    const runtime = yield* resolveCliRuntimeConfig();
+    const runtime = yield* resolveCliRuntimeConfig;
     const apiBaseUrl = runtime.apiBaseUrl;
 
-    const selectedProfile = yield* checkCommandInput(() => resolveProfileInput(options.profile));
+    const selectedProfile = yield* resolveProfileOption(options.profile);
 
     const rawToken = yield* options.source === "stdin" ? readTokenFromStdin : promptForToken;
     const token = rawToken.trim();
@@ -309,7 +280,7 @@ const authStatus = Command.make(
   { output: outputOption, profile: profileOption },
   ({ output, profile }) =>
     Effect.gen(function* () {
-      const selectedProfile = yield* checkCommandInput(() => resolveProfileInput(profile));
+      const selectedProfile = yield* resolveProfileOption(profile);
 
       const status = yield* getAuthStatus({ profile: selectedProfile });
 
@@ -357,13 +328,13 @@ const authLogin = Command.make(
         runtimeService.isInteractiveTerminal,
       );
 
-      const runtime = yield* resolveCliRuntimeConfig();
+      const runtime = yield* resolveCliRuntimeConfig;
       const apiBaseUrl = runtime.apiBaseUrl;
 
-      const selectedProfile = yield* checkCommandInput(() => resolveProfileInput(profile));
+      const selectedProfile = yield* resolveProfileOption(profile);
 
       const timeoutMs = Option.getOrElse(timeoutSeconds, () => 120) * 1000;
-      const authFlow = yield* resolveAuthFlowConfig();
+      const authFlow = yield* resolveAuthFlowConfig;
 
       const { code } = yield* provideSdk(
         { apiBaseUrl },
@@ -449,7 +420,7 @@ const authLogout = Command.make(
   { output: outputOption, profile: profileOption },
   ({ output, profile }) =>
     Effect.gen(function* () {
-      const selectedProfile = yield* checkCommandInput(() => resolveProfileInput(profile));
+      const selectedProfile = yield* resolveProfileOption(profile);
 
       const {
         cleared,
@@ -477,7 +448,7 @@ const authPreview = Command.make(
   { code: previewCodeOption, open: openOption, output: outputOption },
   ({ code, open, output }) =>
     Effect.gen(function* () {
-      const authFlow = yield* resolveAuthFlowConfig();
+      const authFlow = yield* resolveAuthFlowConfig;
 
       const previewCode = yield* checkCommandInput(() =>
         validateResourceIdentifier("`auth preview --code`", code),
@@ -541,7 +512,7 @@ const authApprove = Command.make(
 
 const authProfilesList = Command.make("list", { output: outputOption }, ({ output }) =>
   Effect.gen(function* () {
-    const result = yield* listProfiles();
+    const result = yield* listProfiles;
 
     yield* writeOutput(result, getOption(output), (value) =>
       value.profiles.length === 0
@@ -566,8 +537,7 @@ const authProfilesUse = Command.make(
   { output: outputOption, profile: profileArgument },
   ({ output, profile }) =>
     Effect.gen(function* () {
-      const selectedProfile = yield* checkCommandInput(() => validateProfileArgument(profile));
-      const result = yield* useProfile(selectedProfile);
+      const result = yield* useProfile(profile);
 
       yield* writeOutput(result, getOption(output), (value) =>
         translate("cli.auth.profiles.used", { profile: value.profile }),
@@ -580,8 +550,7 @@ const authProfilesRemove = Command.make(
   { output: outputOption, profile: profileArgument },
   ({ output, profile }) =>
     Effect.gen(function* () {
-      const selectedProfile = yield* checkCommandInput(() => validateProfileArgument(profile));
-      const result = yield* removeProfile(selectedProfile);
+      const result = yield* removeProfile(profile);
 
       yield* writeOutput(result, getOption(output), (value) =>
         value.removed

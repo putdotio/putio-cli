@@ -14,6 +14,7 @@ import {
   writeDryRunPlan,
   CliCommandInputError,
   checkCommandInput,
+  NonBlankStringSchema,
 } from "../internal/command.js";
 import { dryRunFlag, jsonFlag, outputFlag } from "../internal/command-specs.js";
 import type { JsonInputSpec, CommandSpec } from "../internal/command-specs.js";
@@ -35,12 +36,6 @@ import {
   normalizeSdkOperationResult,
   resolveSdkOperation,
 } from "../internal/sdk-operations.js";
-
-const NonBlankStringSchema = Schema.String.check(
-  Schema.makeFilter((value) =>
-    value.trim().length > 0 ? undefined : "Expected a non-empty string",
-  ),
-);
 
 const DOWNLOAD_TOKEN_PLACEHOLDER = "[account download token]";
 
