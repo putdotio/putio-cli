@@ -30,12 +30,12 @@ import {
   getOption,
   jsonOption,
   outputOption,
+  requireFlag,
   resolveMutationInput,
   validateResourceIdentifier,
   withAuthedSdk,
   writeDryRunPlan,
   CliCommandInputError,
-  checkCommandInput,
   NonBlankStringSchema,
 } from "../internal/command.js";
 import {
@@ -455,9 +455,7 @@ const authPreview = Command.make(
     Effect.gen(function* () {
       const authFlow = yield* resolveAuthFlowConfig;
 
-      const previewCode = yield* checkCommandInput(() =>
-        validateResourceIdentifier("`auth preview --code`", code),
-      );
+      const previewCode = yield* validateResourceIdentifier("`auth preview --code`", code);
 
       const linkUrl = buildDeviceLinkUrl(previewCode, authFlow.webAppUrl);
 
@@ -484,23 +482,19 @@ const authApprove = Command.make(
   ({ code, dryRun, json, output }) =>
     Effect.gen(function* () {
       const input = yield* resolveMutationInput({
-        buildFromFlags: () => {
-          const value = getOption(code);
-
-          if (value === undefined) {
-            throw new CliCommandInputError({
-              message: "Provide a device code or `--json` for `auth approve`.",
-            });
-          }
-
-          return { code: value };
-        },
+        fromFlags: Effect.all({
+          code: requireFlag(
+            getOption(code),
+            "Provide a device code or `--json` for `auth approve`.",
+          ),
+        }),
         json,
         schema: AuthApproveInputSchema,
       });
 
-      const approvedCode = yield* checkCommandInput(() =>
-        validateResourceIdentifier("`auth approve` code", input.code.trim()),
+      const approvedCode = yield* validateResourceIdentifier(
+        "`auth approve` code",
+        input.code.trim(),
       );
 
       if (dryRun) {

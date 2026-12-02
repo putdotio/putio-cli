@@ -2,7 +2,7 @@ import { Argument, Command } from "effect/cli";
 import { Effect, Option, Schema } from "effect";
 
 import {
-  CliCommandInputError,
+  decodeIntegerArgument,
   defineBooleanOption,
   defineChoiceOption,
   defineIntegerOption,
@@ -18,6 +18,9 @@ import {
   jsonOption,
   outputOption,
   pageAllOption,
+  requireEntries,
+  requireFlag,
+  requireText,
   resolveMutationInput,
   resolveReadOutputControls,
   validateLocalPathInput,
@@ -27,7 +30,6 @@ import {
   writeDryRunPlan,
   writeReadOutput,
   writeReadPages,
-  checkCommandInput,
   NonBlankStringSchema,
 } from "../internal/command.js";
 import {
@@ -151,54 +153,6 @@ const FilesStartFromSetInputSchema = Schema.Struct({
 const FilesStartFromResetInputSchema = Schema.Struct({
   file_id: IdSchema,
 });
-
-const requiredValue = <A>(value: A | undefined, message: string) => {
-  if (value === undefined) {
-    throw new CliCommandInputError({ message });
-  }
-
-  return value;
-};
-
-const requiredNonEmptyText = (value: string | undefined, message: string) => {
-  if (value === undefined || value.trim().length === 0) {
-    throw new CliCommandInputError({ message });
-  }
-
-  return value;
-};
-
-const requiredIds = (value: ReadonlyArray<number>, message: string) => {
-  if (value.length === 0) {
-    throw new CliCommandInputError({ message });
-  }
-
-  return value;
-};
-
-const optionalNonNegativeInteger = (value: number | undefined, message: string) => {
-  if (value !== undefined && (!Number.isInteger(value) || value < 0)) {
-    throw new CliCommandInputError({ message });
-  }
-
-  return value;
-};
-
-const requiredPositiveInteger = (value: number | undefined, message: string) => {
-  if (value === undefined || !Number.isInteger(value) || value <= 0) {
-    throw new CliCommandInputError({ message });
-  }
-
-  return value;
-};
-
-const requiredNonNegativeInteger = (value: number | undefined, message: string) => {
-  if (value === undefined || !Number.isInteger(value) || value < 0) {
-    throw new CliCommandInputError({ message });
-  }
-
-  return value;
-};
 
 export const renderFileUploadedTerminal = (
   value:
@@ -345,23 +299,15 @@ const filesMkdir = Command.make(
   ({ dryRun, output, parentId, name, json }) =>
     Effect.gen(function* () {
       const input = yield* resolveMutationInput({
-        buildFromFlags: () => ({
-          name: requiredNonEmptyText(
-            getOption(name),
-            "Provide `--name` or `--json` for `files mkdir`.",
-          ),
-          parent_id: getOption(parentId),
-        }),
+        fromFlags: Effect.map(
+          requireText(getOption(name), "Provide `--name` or `--json` for `files mkdir`."),
+          (value) => ({ name: value, parent_id: getOption(parentId) }),
+        ),
         json,
         schema: FilesMkdirInputSchema,
-      }).pipe(
-        Effect.flatMap((value) =>
-          checkCommandInput(() => ({
-            ...value,
-            name: validateNameLikeInput("`files mkdir --name`", value.name),
-          })),
-        ),
-      );
+      });
+
+      yield* validateNameLikeInput("`files mkdir --name`", input.name);
 
       if (dryRun) {
         return yield* writeDryRunPlan("files mkdir", input, getOption(output));
@@ -392,43 +338,39 @@ const filesUpload = Command.make(
   ({ dryRun, fileName, json, output, parentId, path }) =>
     Effect.gen(function* () {
       const input = yield* resolveMutationInput({
-        buildFromFlags: () => ({
-          file_name: getOption(fileName),
-          parent_id: getOption(parentId),
-          path: requiredNonEmptyText(
-            getOption(path),
-            "Provide `--path` or `--json` for `files upload`.",
-          ),
+        fromFlags: Effect.gen(function* () {
+          const flagFileName = getOption(fileName);
+
+          return {
+            file_name:
+              flagFileName === undefined
+                ? undefined
+                : yield* requireText(
+                    flagFileName,
+                    "Expected `files upload --file-name` to be a non-empty string.",
+                  ),
+            parent_id: getOption(parentId),
+            path: yield* requireText(
+              getOption(path),
+              "Provide `--path` or `--json` for `files upload`.",
+            ),
+          };
         }),
         json,
         schema: FilesUploadInputSchema,
-      }).pipe(
-        Effect.flatMap((value) =>
-          checkCommandInput(() => ({
-            ...value,
-            file_name:
-              value.file_name === undefined
-                ? undefined
-                : validateNameLikeInput(
-                    "`files upload --file-name`",
-                    requiredNonEmptyText(
-                      value.file_name,
-                      "Expected `files upload --file-name` to be a non-empty string.",
-                    ),
-                  ),
-            parent_id: optionalNonNegativeInteger(
-              value.parent_id,
-              "Expected `files upload --parent-id` to be a non-negative integer.",
-            ),
-            path: validateLocalPathInput("`files upload --path`", value.path),
-          })),
-        ),
-      );
+      });
+
+      if (input.file_name !== undefined) {
+        yield* validateNameLikeInput("`files upload --file-name`", input.file_name);
+      }
+
+      yield* validateLocalPathInput("`files upload --path`", input.path);
 
       const prepared = yield* inspectLocalUpload(input.path);
 
-      const resolvedFileName = yield* checkCommandInput(() =>
-        validateNameLikeInput("`files upload --file-name`", input.file_name ?? prepared.fileName),
+      const resolvedFileName = yield* validateNameLikeInput(
+        "`files upload --file-name`",
+        input.file_name ?? prepared.fileName,
       );
 
       const plan = {
@@ -474,23 +416,15 @@ const filesRename = Command.make(
   ({ dryRun, id, name, json, output }) =>
     Effect.gen(function* () {
       const input = yield* resolveMutationInput({
-        buildFromFlags: () => ({
-          file_id: requiredValue(getOption(id), "Provide `--id` or `--json` for `files rename`."),
-          name: requiredNonEmptyText(
-            getOption(name),
-            "Provide `--name` or `--json` for `files rename`.",
-          ),
+        fromFlags: Effect.all({
+          file_id: requireFlag(getOption(id), "Provide `--id` or `--json` for `files rename`."),
+          name: requireText(getOption(name), "Provide `--name` or `--json` for `files rename`."),
         }),
         json,
         schema: FilesRenameInputSchema,
-      }).pipe(
-        Effect.flatMap((value) =>
-          checkCommandInput(() => ({
-            ...value,
-            name: validateNameLikeInput("`files rename --name`", value.name),
-          })),
-        ),
-      );
+      });
+
+      yield* validateNameLikeInput("`files rename --name`", input.name);
 
       if (dryRun) {
         return yield* writeDryRunPlan("files rename", input, getOption(output));
@@ -524,10 +458,10 @@ const filesDelete = Command.make(
   ({ dryRun, id, json, output, skipTrash }) =>
     Effect.gen(function* () {
       const input = yield* resolveMutationInput({
-        buildFromFlags: () => ({
-          ids: requiredIds(id, "Provide at least one `--id` or `--json` for `files delete`."),
-          skip_trash: skipTrash,
-        }),
+        fromFlags: Effect.map(
+          requireEntries(id, "Provide at least one `--id` or `--json` for `files delete`."),
+          (ids) => ({ ids, skip_trash: skipTrash }),
+        ),
         json,
         schema: FilesDeleteInputSchema,
       }).pipe(
@@ -573,9 +507,9 @@ const filesMove = Command.make(
   ({ dryRun, id, json, output, parentId }) =>
     Effect.gen(function* () {
       const input = yield* resolveMutationInput({
-        buildFromFlags: () => ({
-          ids: requiredIds(id, "Provide at least one `--id` or `--json` for `files move`."),
-          parent_id: requiredValue(
+        fromFlags: Effect.all({
+          ids: requireEntries(id, "Provide at least one `--id` or `--json` for `files move`."),
+          parent_id: requireFlag(
             getOption(parentId),
             "Provide `--parent-id` or `--json` for `files move`.",
           ),
@@ -668,11 +602,10 @@ const filesStartFromGet = Command.make(
   },
   ({ fields, fileId, output }) =>
     Effect.gen(function* () {
-      const validatedFileId = yield* checkCommandInput(() =>
-        requiredPositiveInteger(
-          fileId,
-          "Expected `files start-from get` file-id to be a positive integer.",
-        ),
+      const validatedFileId = yield* decodeIntegerArgument(
+        IdSchema,
+        fileId,
+        "Expected `files start-from get` file-id to be a positive integer.",
       );
 
       const controls = yield* resolveReadOutputControls({
@@ -720,12 +653,14 @@ const filesStartFromSet = Command.make(
   ({ dryRun, fileId, json, output, seconds }) =>
     Effect.gen(function* () {
       const input = yield* resolveMutationInput({
-        buildFromFlags: () => ({
-          file_id: requiredPositiveInteger(
+        fromFlags: Effect.all({
+          file_id: decodeIntegerArgument(
+            IdSchema,
             getOption(fileId),
             "Provide a positive file-id or `--json` for `files start-from set`.",
           ),
-          time: requiredNonNegativeInteger(
+          time: decodeIntegerArgument(
+            NonNegativeIntegerSchema,
             getOption(seconds),
             "Provide non-negative seconds or `--json` for `files start-from set`.",
           ),
@@ -767,8 +702,9 @@ const filesStartFromReset = Command.make(
   ({ dryRun, fileId, json, output }) =>
     Effect.gen(function* () {
       const input = yield* resolveMutationInput({
-        buildFromFlags: () => ({
-          file_id: requiredPositiveInteger(
+        fromFlags: Effect.all({
+          file_id: decodeIntegerArgument(
+            IdSchema,
             getOption(fileId),
             "Provide a positive file-id or `--json` for `files start-from reset`.",
           ),
@@ -807,11 +743,10 @@ const filesHlsManifest = Command.make(
   },
   ({ fields, fileId, maxSubtitleCount, original, output, subtitleLanguages }) =>
     Effect.gen(function* () {
-      const validatedFileId = yield* checkCommandInput(() =>
-        requiredPositiveInteger(
-          fileId,
-          "Expected `files hls-manifest` file-id to be a positive integer.",
-        ),
+      const validatedFileId = yield* decodeIntegerArgument(
+        IdSchema,
+        fileId,
+        "Expected `files hls-manifest` file-id to be a positive integer.",
       );
 
       const controls = yield* resolveReadOutputControls({

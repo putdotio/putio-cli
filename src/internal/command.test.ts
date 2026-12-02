@@ -462,14 +462,17 @@ describe("writeReadPages", () => {
 
 describe("agent-safe string validation", () => {
   it("rejects query fragments in resource identifiers", () => {
-    expect(() => validateResourceIdentifier("`auth preview --code`", "PUTIO1?debug=1")).toThrow(
-      /cannot include `\?` or `#` fragments/,
-    );
+    expect(
+      Effect.runSync(
+        Effect.flip(validateResourceIdentifier("`auth preview --code`", "PUTIO1?debug=1")),
+      ).message,
+    ).toMatch(/cannot include `\?` or `#` fragments/);
   });
 
   it("rejects path traversal in name-like input", () => {
-    expect(() => validateNameLikeInput("`files rename --name`", "../secrets")).toThrow(
-      /path traversal segments/,
-    );
+    expect(
+      Effect.runSync(Effect.flip(validateNameLikeInput("`files rename --name`", "../secrets")))
+        .message,
+    ).toMatch(/path traversal segments/);
   });
 });

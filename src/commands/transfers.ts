@@ -4,7 +4,6 @@ import type { Transfer } from "@putdotio/sdk";
 import { Effect, Option, Schema } from "effect";
 
 import {
-  CliCommandInputError,
   defineIntegerOption,
   defineRepeatedIntegerOption,
   defineRepeatedTextOption,
@@ -17,6 +16,8 @@ import {
   jsonOption,
   outputOption,
   pageAllOption,
+  requireEntries,
+  requireFlag,
   resolveMutationInput,
   resolveReadOutputControls,
   withAuthedSdk,
@@ -75,32 +76,6 @@ const TransfersSingleIdInputSchema = Schema.Struct({
 const TransfersCleanInputSchema = Schema.Struct({
   ids: Schema.optional(NonEmptyIdsSchema),
 });
-
-const requiredTransferId = (value: number | undefined, message: string) => {
-  if (value === undefined) {
-    throw new CliCommandInputError({ message });
-  }
-
-  return value;
-};
-
-const requiredUrls = (value: ReadonlyArray<string>) => {
-  if (value.length === 0) {
-    throw new CliCommandInputError({
-      message: "Provide at least one `--url` or `--json` for `transfers add`.",
-    });
-  }
-
-  return value;
-};
-
-const requiredTransferIds = (value: ReadonlyArray<number>, message: string) => {
-  if (value.length === 0) {
-    throw new CliCommandInputError({ message });
-  }
-
-  return value;
-};
 
 export const isTerminalTransferStatus = (status: string) =>
   WATCH_TERMINAL_STATUSES.some((terminalStatus) => terminalStatus === status);
@@ -210,17 +185,15 @@ const transfersAdd = Command.make(
   ({ dryRun, output, callbackUrl, json, saveParentId, url }) =>
     Effect.gen(function* () {
       const input = yield* resolveMutationInput({
-        buildFromFlags: () => {
-          const sharedInput = {
-            callback_url: Option.getOrUndefined(callbackUrl),
-            save_parent_id: Option.getOrUndefined(saveParentId),
-          } as const;
-
-          return requiredUrls(url).map((currentUrl) => ({
-            ...sharedInput,
-            url: currentUrl,
-          }));
-        },
+        fromFlags: Effect.map(
+          requireEntries(url, "Provide at least one `--url` or `--json` for `transfers add`."),
+          (urls) =>
+            urls.map((currentUrl) => ({
+              callback_url: Option.getOrUndefined(callbackUrl),
+              save_parent_id: Option.getOrUndefined(saveParentId),
+              url: currentUrl,
+            })),
+        ),
         json,
         schema: TransfersAddInputSchema,
       });
@@ -252,8 +225,8 @@ const transfersCancel = Command.make(
   ({ dryRun, id, json, output }) =>
     Effect.gen(function* () {
       const input = yield* resolveMutationInput({
-        buildFromFlags: () => ({
-          ids: requiredTransferIds(
+        fromFlags: Effect.all({
+          ids: requireEntries(
             id,
             "Provide at least one `--id` or `--json` for `transfers cancel`.",
           ),
@@ -285,11 +258,8 @@ const transfersRetry = Command.make(
   ({ dryRun, id, json, output }) =>
     Effect.gen(function* () {
       const input = yield* resolveMutationInput({
-        buildFromFlags: () => ({
-          id: requiredTransferId(
-            getOption(id),
-            "Provide `--id` or `--json` for `transfers retry`.",
-          ),
+        fromFlags: Effect.all({
+          id: requireFlag(getOption(id), "Provide `--id` or `--json` for `transfers retry`."),
         }),
         json,
         schema: TransfersSingleIdInputSchema,
@@ -324,11 +294,11 @@ const transfersClean = Command.make(
   ({ dryRun, id, json, output }) =>
     Effect.gen(function* () {
       const input = yield* resolveMutationInput({
-        buildFromFlags: () => {
+        fromFlags: Effect.sync(() => {
           const ids = Option.getOrUndefined(id);
 
           return ids === undefined || ids.length === 0 ? {} : { ids };
-        },
+        }),
         json,
         schema: TransfersCleanInputSchema,
       });
@@ -360,11 +330,8 @@ const transfersReannounce = Command.make(
   ({ dryRun, id, json, output }) =>
     Effect.gen(function* () {
       const input = yield* resolveMutationInput({
-        buildFromFlags: () => ({
-          id: requiredTransferId(
-            getOption(id),
-            "Provide `--id` or `--json` for `transfers reannounce`.",
-          ),
+        fromFlags: Effect.all({
+          id: requireFlag(getOption(id), "Provide `--id` or `--json` for `transfers reannounce`."),
         }),
         json,
         schema: TransfersSingleIdInputSchema,

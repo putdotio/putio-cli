@@ -907,6 +907,18 @@ describe("file writes", () => {
   });
 
   it.each([
+    [["files", "rename", "--id", "-3", "--name", "x"], /\["file_id"\]$/u],
+    [["files", "move", "--id", "1", "--parent-id", "-1"], /\["parent_id"\]$/u],
+    [["transfers", "retry", "--id", "0"], /\["id"\]$/u],
+  ])("decodes flag input through the command schema: %j", async (args, at) => {
+    const run = await putio(...args, "--output", "json");
+
+    expectFailure(run, /^Expected the command flags to match the command input schema: /u);
+    expect(stderrJson(run).error).toMatchObject({ message: expect.stringMatching(at) });
+    expect(api.requests).toEqual([]);
+  });
+
+  it.each([
     ["flags", ["--id", "42", "--name", "Projects 2026"]],
     ["raw json", ["--json", '{"file_id":42,"name":"Projects 2026"}']],
   ])("renames a file from %s", async (_input, args) => {
