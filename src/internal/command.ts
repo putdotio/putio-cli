@@ -390,15 +390,16 @@ const assertCursorNotSeen = (input: {
   readonly command: string;
   readonly cursor: string;
   readonly seenCursors: Set<string>;
-}) => {
-  if (input.seenCursors.has(input.cursor)) {
-    return repeatedCursor(input.command);
-  }
+}) =>
+  Effect.suspend(() => {
+    if (input.seenCursors.has(input.cursor)) {
+      return repeatedCursor(input.command);
+    }
 
-  input.seenCursors.add(input.cursor);
+    input.seenCursors.add(input.cursor);
 
-  return Effect.void;
-};
+    return Effect.void;
+  });
 
 const assertCursorNotRepeated = (input: {
   readonly command: string;
