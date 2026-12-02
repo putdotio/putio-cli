@@ -15,7 +15,7 @@ import {
 
 import { normalizeAuthProfileName } from "./auth-profile.js";
 import { CONFIG_FILE_MODE } from "./constants.js";
-import type { CliConfig } from "./config.js";
+import type { CliConfig, CliConfigError } from "./config.js";
 import { resolveCliConfigPath, resolveCliRuntimeConfig } from "./config.js";
 import { CliRuntime } from "./runtime.js";
 
@@ -100,14 +100,14 @@ type AuthProfileSelection = {
 export type CliStateService = {
   readonly getTelemetryStatus: () => Effect.Effect<
     { readonly configPath: string; readonly enabled: boolean },
-    AuthStateError,
+    AuthStateError | CliConfigError,
     CliConfig | FileSystem.FileSystem | CliRuntime
   >;
   readonly loadPersistedState: (
     configPath?: string,
   ) => Effect.Effect<
     PutioCliConfig | null,
-    AuthStateError,
+    AuthStateError | CliConfigError,
     CliConfig | FileSystem.FileSystem | CliRuntime
   >;
   readonly savePersistedState: (
@@ -124,14 +124,14 @@ export type CliStateService = {
       readonly profile: string | null;
       readonly state: PutioCliConfig;
     },
-    AuthStateError,
+    AuthStateError | CliConfigError,
     CliConfig | FileSystem.FileSystem | CliRuntime
   >;
   readonly setTelemetryEnabled: (
     enabled: boolean,
   ) => Effect.Effect<
     { readonly configPath: string; readonly enabled: boolean },
-    AuthStateError,
+    AuthStateError | CliConfigError,
     CliConfig | FileSystem.FileSystem | CliRuntime
   >;
   readonly clearPersistedState: (
@@ -139,36 +139,40 @@ export type CliStateService = {
     selection?: AuthProfileSelection,
   ) => Effect.Effect<
     { readonly cleared: boolean; readonly configPath: string; readonly profile: string | null },
-    AuthStateError,
+    AuthStateError | CliConfigError,
     CliConfig | FileSystem.FileSystem | CliRuntime
   >;
   readonly listProfiles: () => Effect.Effect<
     AuthProfileList,
-    AuthStateError,
+    AuthStateError | CliConfigError,
     CliConfig | FileSystem.FileSystem | CliRuntime
   >;
   readonly getAuthStatus: (
     selection?: AuthProfileSelection,
-  ) => Effect.Effect<AuthStatus, AuthStateError, CliConfig | FileSystem.FileSystem | CliRuntime>;
+  ) => Effect.Effect<
+    AuthStatus,
+    AuthStateError | CliConfigError,
+    CliConfig | FileSystem.FileSystem | CliRuntime
+  >;
   readonly removeProfile: (
     profile: string,
   ) => Effect.Effect<
     { readonly configPath: string; readonly profile: string; readonly removed: boolean },
-    AuthStateError,
+    AuthStateError | CliConfigError,
     CliConfig | FileSystem.FileSystem | CliRuntime
   >;
   readonly resolveAuthState: (
     selection?: AuthProfileSelection,
   ) => Effect.Effect<
     ResolvedAuthState,
-    AuthStateError,
+    AuthStateError | CliConfigError,
     CliConfig | FileSystem.FileSystem | CliRuntime
   >;
   readonly useProfile: (
     profile: string,
   ) => Effect.Effect<
     { readonly configPath: string; readonly profile: string },
-    AuthStateError,
+    AuthStateError | CliConfigError,
     CliConfig | FileSystem.FileSystem | CliRuntime
   >;
 };
@@ -189,25 +193,9 @@ const mapFileSystemError = (cause: unknown, message: string): AuthStateError =>
         cause,
       });
 
-const resolveAuthRuntimeConfig = () =>
-  resolveCliRuntimeConfig().pipe(
-    Effect.mapError(
-      (error) =>
-        new AuthStateError({
-          message: error.message,
-        }),
-    ),
-  );
+const resolveAuthRuntimeConfig = resolveCliRuntimeConfig;
 
-const resolveTelemetryConfigPath = () =>
-  resolveCliConfigPath().pipe(
-    Effect.mapError(
-      (error) =>
-        new AuthStateError({
-          message: error.message,
-        }),
-    ),
-  );
+const resolveTelemetryConfigPath = resolveCliConfigPath;
 
 const profileErrorMessage = (profile: string) =>
   `Invalid auth profile \`${profile}\`. Profile names must start with a letter or number and may contain letters, numbers, dots, underscores, or hyphens.`;
@@ -459,7 +447,7 @@ const loadPersistedStateEffect = (
   configPath?: string,
 ): Effect.Effect<
   PutioCliConfig | null,
-  AuthStateError,
+  AuthStateError | CliConfigError,
   CliConfig | FileSystem.FileSystem | CliRuntime
 > =>
   Effect.gen(function* () {
@@ -486,7 +474,7 @@ const loadPersistedStateEffect = (
 
 const getTelemetryStatusEffect = (): Effect.Effect<
   { readonly configPath: string; readonly enabled: boolean },
-  AuthStateError,
+  AuthStateError | CliConfigError,
   CliConfig | FileSystem.FileSystem | CliRuntime
 > =>
   Effect.gen(function* () {
@@ -503,7 +491,7 @@ const setTelemetryEnabledEffect = (
   enabled: boolean,
 ): Effect.Effect<
   { readonly configPath: string; readonly enabled: boolean },
-  AuthStateError,
+  AuthStateError | CliConfigError,
   CliConfig | FileSystem.FileSystem | CliRuntime
 > =>
   Effect.gen(function* () {
@@ -541,7 +529,7 @@ const savePersistedStateEffect = (
     readonly profile: string | null;
     readonly state: PutioCliConfig;
   },
-  AuthStateError,
+  AuthStateError | CliConfigError,
   CliConfig | FileSystem.FileSystem | CliRuntime
 > =>
   Effect.gen(function* () {
@@ -621,7 +609,7 @@ const clearPersistedStateEffect = (
   selection: AuthProfileSelection = {},
 ): Effect.Effect<
   { readonly cleared: boolean; readonly configPath: string; readonly profile: string | null },
-  AuthStateError,
+  AuthStateError | CliConfigError,
   CliConfig | FileSystem.FileSystem | CliRuntime
 > =>
   Effect.gen(function* () {
@@ -702,7 +690,7 @@ const clearPersistedStateEffect = (
 
 const listProfilesEffect = (): Effect.Effect<
   AuthProfileList,
-  AuthStateError,
+  AuthStateError | CliConfigError,
   CliConfig | FileSystem.FileSystem | CliRuntime
 > =>
   Effect.gen(function* () {
@@ -734,7 +722,11 @@ const listProfilesEffect = (): Effect.Effect<
 
 const getAuthStatusEffect = (
   selection: AuthProfileSelection = {},
-): Effect.Effect<AuthStatus, AuthStateError, CliConfig | FileSystem.FileSystem | CliRuntime> =>
+): Effect.Effect<
+  AuthStatus,
+  AuthStateError | CliConfigError,
+  CliConfig | FileSystem.FileSystem | CliRuntime
+> =>
   Effect.gen(function* () {
     const runtime = yield* resolveAuthRuntimeConfig();
 
@@ -822,7 +814,7 @@ const removeProfileEffect = (
   profile: string,
 ): Effect.Effect<
   { readonly configPath: string; readonly profile: string; readonly removed: boolean },
-  AuthStateError,
+  AuthStateError | CliConfigError,
   CliConfig | FileSystem.FileSystem | CliRuntime
 > =>
   Effect.gen(function* () {
@@ -871,7 +863,7 @@ const resolveAuthStateEffect = (
   selection: AuthProfileSelection = {},
 ): Effect.Effect<
   ResolvedAuthState,
-  AuthStateError,
+  AuthStateError | CliConfigError,
   CliConfig | FileSystem.FileSystem | CliRuntime
 > =>
   Effect.gen(function* () {
@@ -943,7 +935,7 @@ const useProfileEffect = (
   profile: string,
 ): Effect.Effect<
   { readonly configPath: string; readonly profile: string },
-  AuthStateError,
+  AuthStateError | CliConfigError,
   CliConfig | FileSystem.FileSystem | CliRuntime
 > =>
   Effect.gen(function* () {

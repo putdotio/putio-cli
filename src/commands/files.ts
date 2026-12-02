@@ -12,6 +12,9 @@ import {
   dryRunOption,
   fieldsOption,
   getOption,
+  IdSchema,
+  NonEmptyIdsSchema,
+  ParentIdSchema,
   jsonOption,
   outputOption,
   pageAllOption,
@@ -117,17 +120,15 @@ const NonBlankStringSchema = Schema.String.check(
   ),
 );
 
-const NonEmptyIdsSchema = Schema.Array(Schema.Finite).check(Schema.isNonEmpty());
-const PositiveIntegerSchema = Schema.Int.check(Schema.isGreaterThan(0));
 const NonNegativeIntegerSchema = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 
 const FilesMkdirInputSchema = Schema.Struct({
   name: NonBlankStringSchema,
-  parent_id: Schema.optional(Schema.Finite),
+  parent_id: Schema.optional(ParentIdSchema),
 });
 
 const FilesRenameInputSchema = Schema.Struct({
-  file_id: Schema.Finite,
+  file_id: IdSchema,
   name: NonBlankStringSchema,
 });
 
@@ -138,22 +139,22 @@ const FilesDeleteInputSchema = Schema.Struct({
 
 const FilesMoveInputSchema = Schema.Struct({
   ids: NonEmptyIdsSchema,
-  parent_id: Schema.Finite,
+  parent_id: ParentIdSchema,
 });
 
 const FilesUploadInputSchema = Schema.Struct({
   file_name: Schema.optional(NonBlankStringSchema),
-  parent_id: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  parent_id: Schema.optional(ParentIdSchema),
   path: NonBlankStringSchema,
 });
 
 const FilesStartFromSetInputSchema = Schema.Struct({
-  file_id: PositiveIntegerSchema,
+  file_id: IdSchema,
   time: NonNegativeIntegerSchema,
 });
 
 const FilesStartFromResetInputSchema = Schema.Struct({
-  file_id: PositiveIntegerSchema,
+  file_id: IdSchema,
 });
 
 const requiredValue = <A>(value: A | undefined, message: string) => {

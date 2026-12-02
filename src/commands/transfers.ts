@@ -12,6 +12,8 @@ import {
   dryRunOption,
   fieldsOption,
   getOption,
+  IdSchema,
+  NonEmptyIdsSchema,
   jsonOption,
   outputOption,
   pageAllOption,
@@ -60,8 +62,6 @@ const optionalTransferIdOption = optionalTransferIdConfig.option;
 
 const WATCH_TERMINAL_STATUSES = ["COMPLETED", "ERROR", "SEEDING"] as const;
 
-const NonEmptyIdsSchema = Schema.Array(Schema.Finite).check(Schema.isNonEmpty());
-
 const TransfersAddInputSchema = Schema.Array(TransferAddInputSchema).check(Schema.isNonEmpty());
 
 const TransfersCancelInputSchema = Schema.Struct({
@@ -69,7 +69,7 @@ const TransfersCancelInputSchema = Schema.Struct({
 });
 
 const TransfersSingleIdInputSchema = Schema.Struct({
-  id: Schema.Finite,
+  id: IdSchema,
 });
 
 const TransfersCleanInputSchema = Schema.Struct({

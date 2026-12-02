@@ -274,6 +274,23 @@ const anonymousLogin = (args: ReadonlyArray<string>, options: Parameters<typeof 
   });
 
 describe("auth", () => {
+  it("reports an invalid API base URL as a configuration error", async () => {
+    const run = await runPutio(api, ["whoami", "--output", "json"], {
+      env: { PUTIO_CLI_API_BASE_URL: "not-a-url" },
+    });
+
+    expect(run.exitCode).toBe(1);
+    expect(stderrJson(run).error).toMatchObject({
+      hints: [
+        "Check the relevant `PUTIO_CLI_*` environment variables and try again.",
+        "If you use a persisted config file, verify that its JSON is valid.",
+      ],
+      message: expect.stringContaining("Unable to resolve the CLI runtime configuration."),
+      title: "Configuration error",
+    });
+    expect(api.requests).toEqual([]);
+  });
+
   it("logs in through the device link and saves the token", async () => {
     routeDeviceLink();
 
@@ -874,6 +891,19 @@ describe("file writes", () => {
         query: expect.objectContaining({ skip_trash: "true" }),
       }),
     ]);
+  });
+
+  it.each([
+    ["files", "delete", '{"ids":[1.5]}', /\["ids"\]\[0\]$/u],
+    ["files", "rename", '{"file_id":-3,"name":"x"}', /\["file_id"\]$/u],
+    ["files", "move", '{"ids":[1],"parent_id":0.5}', /\["parent_id"\]$/u],
+    ["transfers", "retry", '{"id":2.5}', /\["id"\]$/u],
+  ])("rejects a non-integer or negative id in `%s %s --json`", async (group, command, json, at) => {
+    const run = await putio(group, command, "--json", json, "--output", "json");
+
+    expectFailure(run, /^Expected `--json` to match the command input schema: /u);
+    expect(stderrJson(run).error).toMatchObject({ message: expect.stringMatching(at) });
+    expect(api.requests).toEqual([]);
   });
 
   it.each([
