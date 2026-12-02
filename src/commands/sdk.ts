@@ -70,20 +70,24 @@ const decodeJsonText = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.U
 const decodeJsonArray = Schema.decodeUnknownOption(Schema.Array(Schema.Json));
 
 const parseSdkArguments = (raw: string) =>
-  Option.match(decodeJsonText(raw), {
-    onNone: () =>
-      Effect.fail(
-        new CliCommandInputError({ message: "Expected `sdk call --args` to contain valid JSON." }),
-      ),
-    onSome: (parsed) =>
-      Effect.fromOption(
-        decodeJsonArray(parsed),
-        () =>
+  Effect.suspend(() =>
+    Option.match(decodeJsonText(raw), {
+      onNone: () =>
+        Effect.fail(
           new CliCommandInputError({
-            message: "Expected `sdk call --args` to contain a JSON array.",
+            message: "Expected `sdk call --args` to contain valid JSON.",
           }),
-      ),
-  });
+        ),
+      onSome: (parsed) =>
+        Effect.fromOption(
+          decodeJsonArray(parsed),
+          () =>
+            new CliCommandInputError({
+              message: "Expected `sdk call --args` to contain a JSON array.",
+            }),
+        ),
+    }),
+  );
 
 const resolveExecutionMode = (dryRun: boolean, execute: boolean) =>
   dryRun === execute

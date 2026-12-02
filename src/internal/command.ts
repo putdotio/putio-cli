@@ -469,7 +469,7 @@ export const checkCommandInput = <A>(check: () => A) =>
         : new CliCommandInputError({ message: "Unable to resolve the command input." }),
   });
 
-export const decodeJsonOption = <A>(schema: Schema.Codec<A>, raw: string) =>
+export const decodeJsonOption = <A, I>(schema: Schema.Codec<A, I>, raw: string) =>
   Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(raw).pipe(
     Effect.mapError(
       () =>
@@ -489,7 +489,7 @@ export const decodeJsonOption = <A>(schema: Schema.Codec<A>, raw: string) =>
     ),
   );
 
-const decodeFlagInput = <A, I>(schema: Schema.Codec<A>, value: I) =>
+const decodeFlagInput = <A, I>(schema: Schema.Codec<A, I>, value: I) =>
   Schema.decodeUnknownEffect(schema)(value).pipe(
     Effect.mapError(
       (error) =>
@@ -500,8 +500,8 @@ const decodeFlagInput = <A, I>(schema: Schema.Codec<A>, value: I) =>
   );
 
 export const resolveMutationInput = <A, I, R>(input: {
-  readonly fromFlags: Effect.Effect<I, CliCommandInputError, R>;
-  readonly schema: Schema.Codec<A>;
+  readonly fromFlags: Effect.Effect<NoInfer<I>, CliCommandInputError, R>;
+  readonly schema: Schema.Codec<A, I>;
   readonly json: Option.Option<string>;
 }): Effect.Effect<A, CliCommandInputError, R> =>
   Option.match(input.json, {
