@@ -1,3 +1,5 @@
+export { CliConfigError } from "./internal/config.js";
+
 export * from "./internal/metadata.js";
 
 export {
