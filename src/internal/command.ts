@@ -219,6 +219,10 @@ export function defineChoiceOption<const A extends ReadonlyArray<string>>(
 
 export const getOption = <A>(option: Option.Option<A>) => Option.getOrUndefined(option);
 
+export const IdSchema = Schema.Int.check(Schema.isGreaterThan(0));
+export const ParentIdSchema = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+export const NonEmptyIdsSchema = Schema.Array(IdSchema).check(Schema.isNonEmpty());
+
 export class CliCommandInputError extends Data.TaggedError("CliCommandInputError")<{
   readonly message: string;
 }> {}
@@ -818,9 +822,7 @@ export const withAuthedUploadSdk = <A, E, R>(program: AuthedSdkProgram<A, E, R>)
   Effect.gen(function* () {
     const auth = yield* resolveAuthState();
 
-    const runtime = yield* resolveCliRuntimeConfig().pipe(
-      Effect.mapError((error) => new CliCommandInputError({ message: error.message })),
-    );
+    const runtime = yield* resolveCliRuntimeConfig();
 
     const uploadBaseUrl =
       runtime.uploadBaseUrl ??

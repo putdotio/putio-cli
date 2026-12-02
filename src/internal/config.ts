@@ -49,7 +49,7 @@ const CliRuntimeConfigSchema = Schema.Struct({
 
 type CliRuntimeConfig = Schema.Schema.Type<typeof CliRuntimeConfigSchema>;
 
-class CliConfigError extends Data.TaggedError("CliConfigError")<{
+export class CliConfigError extends Data.TaggedError("CliConfigError")<{
   readonly message: string;
 }> {}
 
