@@ -1,6 +1,6 @@
 {
   "name": "@putdotio/cli",
-  "version": "1.10.9",
+  "version": "1.10.11",
   "description": "Agent-first CLI for the put.io API.",
   "homepage": "https://github.com/putdotio/putio-cli#readme",
   "bugs": {
@@ -59,7 +59,7 @@
   "devDependencies": {
     "@effect/tsgo": "0.74.1",
     "@effect/vitest": "4.2.0",
-    "@putdotio/sdk": "18.1.0",
+    "@putdotio/sdk": "19.1.0",
     "@types/node": "^26.6.11",
     "@uinaf/oxlint-config": "1.0.5",
     "@uinaf/skillcheck": "1.7.8",
@@ -78,6 +78,6 @@
   },
   "packageManager": "pnpm@12.25.1",
   "inlinedDependencies": {
-    "@putdotio/sdk": "18.1.0"
+    "@putdotio/sdk": "19.1.0"
   }
 }
