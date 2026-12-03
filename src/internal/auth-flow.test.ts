@@ -36,7 +36,7 @@ class PollFailure extends Data.TaggedError("PollFailure") {}
 describe("resolveAuthFlowConfig", () => {
   it.effect("uses the built-in CLI app id and sensible defaults", () =>
     Effect.gen(function* () {
-      const result = yield* resolveAuthFlowConfig().pipe(
+      const result = yield* resolveAuthFlowConfig.pipe(
         Effect.provide(makeCliAppLayer(makeCliRuntime({ hostName: "cli-test-host" }))),
       );
 
@@ -48,7 +48,7 @@ describe("resolveAuthFlowConfig", () => {
 
   it.effect("uses env overrides for client name and web app url", () =>
     Effect.gen(function* () {
-      const result = yield* resolveAuthFlowConfig().pipe(
+      const result = yield* resolveAuthFlowConfig.pipe(
         Effect.provideService(
           ConfigProvider.ConfigProvider,
           ConfigProvider.fromUnknown({

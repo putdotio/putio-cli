@@ -1,5 +1,5 @@
 import { DEFAULT_PUTIO_API_BASE_URL, DEFAULT_PUTIO_WEB_APP_URL } from "@putdotio/sdk";
-import { Config, Context, Data, Effect, Layer, Option, Schema } from "effect";
+import { Config, Context, Data, Effect, Layer, Option, Redacted, Schema } from "effect";
 
 import { PUTIO_CLI_APP_ID } from "./constants.js";
 import {
@@ -13,27 +13,18 @@ import {
   ENV_XDG_CONFIG_HOME,
 } from "./env.js";
 import { CliRuntime } from "./runtime.js";
-import type { CliRuntimeService } from "./runtime.js";
 
-const NonEmptyStringSchema = Schema.String.check(Schema.isNonEmpty());
-
-const UrlStringSchema = NonEmptyStringSchema.pipe(
+const UrlStringSchema = Schema.NonEmptyString.pipe(
   Schema.check(
-    Schema.makeFilter((value) => {
-      try {
-        new URL(value);
-
-        return undefined;
-      } catch {
-        return "Expected a valid absolute URL";
-      }
-    }),
+    Schema.makeFilter((value) =>
+      URL.canParse(value) ? undefined : "Expected a valid absolute URL",
+    ),
   ),
 );
 
 const PutioCliAuthFlowConfigSchema = Schema.Struct({
-  appId: NonEmptyStringSchema,
-  clientName: NonEmptyStringSchema,
+  appId: Schema.NonEmptyString,
+  clientName: Schema.NonEmptyString,
   webAppUrl: UrlStringSchema,
 });
 
@@ -41,9 +32,9 @@ type PutioCliAuthFlowConfig = Schema.Schema.Type<typeof PutioCliAuthFlowConfigSc
 
 const CliRuntimeConfigSchema = Schema.Struct({
   apiBaseUrl: UrlStringSchema,
-  configPath: NonEmptyStringSchema,
-  profile: Schema.optional(NonEmptyStringSchema),
-  token: Schema.optional(NonEmptyStringSchema),
+  configPath: Schema.NonEmptyString,
+  profile: Schema.optional(Schema.NonEmptyString),
+  token: Schema.optional(Schema.Redacted(Schema.NonEmptyString)),
   uploadBaseUrl: Schema.optional(UrlStringSchema),
 });
 
@@ -51,6 +42,7 @@ type CliRuntimeConfig = Schema.Schema.Type<typeof CliRuntimeConfigSchema>;
 
 export class CliConfigError extends Data.TaggedError("CliConfigError")<{
   readonly message: string;
+  readonly cause?: unknown;
 }> {}
 
 export type CliConfigService = {
@@ -63,14 +55,21 @@ export class CliConfig extends Context.Service<CliConfig, CliConfigService>()(
   "@putdotio/cli/CliConfig",
 ) {}
 
-const optionalTrimmedString = (name: string) =>
-  Config.option(Config.String(name)).pipe(
-    Config.map((value) =>
-      Option.flatMap(value, (raw) => {
-        const trimmed = raw.trim();
+const trimToOption = (raw: string) => {
+  const trimmed = raw.trim();
 
-        return trimmed.length > 0 ? Option.some(trimmed) : Option.none();
-      }),
+  return trimmed.length > 0 ? Option.some(trimmed) : Option.none();
+};
+
+const optionalTrimmedString = (name: string) =>
+  Config.option(Config.String(name)).pipe(Config.map(Option.flatMap(trimToOption)));
+
+const optionalTrimmedRedacted = (name: string) =>
+  Config.option(Config.Redacted(name)).pipe(
+    Config.map((value) =>
+      Option.flatMap(value, (secret) =>
+        Option.map(trimToOption(Redacted.value(secret)), (trimmed) => Redacted.make(trimmed)),
+      ),
     ),
   );
 
@@ -86,83 +85,90 @@ export const buildConfigPath = (input: {
       ? input.joinPath(input.xdgConfigHome, "putio", "config.json")
       : input.joinPath(input.homePath, ".config", "putio", "config.json");
 
-const decodeAuthFlowConfig = Schema.decodeUnknownSync(PutioCliAuthFlowConfigSchema);
-const decodeRuntimeConfig = Schema.decodeUnknownSync(CliRuntimeConfigSchema);
+const decodeAuthFlowConfig = Schema.decodeUnknownEffect(PutioCliAuthFlowConfigSchema);
+const decodeRuntimeConfig = Schema.decodeUnknownEffect(CliRuntimeConfigSchema);
 
-const getErrorMessage = (cause: unknown) =>
-  cause instanceof Error && cause.message.trim().length > 0 ? cause.message.trim() : undefined;
+const toCliConfigError =
+  (message: string) =>
+  (cause: Config.ConfigError | Schema.SchemaError): CliConfigError => {
+    const detail = cause.message.trim();
 
-const mapCliConfigError = (message: string) => (cause: unknown) =>
-  cause instanceof CliConfigError
-    ? cause
-    : new CliConfigError({
-        message: getErrorMessage(cause) ? `${message} ${getErrorMessage(cause)}` : message,
-      });
+    return new CliConfigError({
+      cause,
+      message: detail.length > 0 ? `${message} ${detail}` : message,
+    });
+  };
 
-const resolveConfigPath = (runtime: CliRuntimeService) =>
+export const CliConfigLive = Layer.effect(
+  CliConfig,
   Effect.gen(function* () {
-    const homePath = yield* runtime.getHomeDirectory;
-    const explicitConfigPath = yield* optionalTrimmedString(ENV_CLI_CONFIG_PATH);
-    const xdgConfigHome = yield* optionalTrimmedString(ENV_XDG_CONFIG_HOME);
+    const runtime = yield* CliRuntime;
 
-    return buildConfigPath({
-      explicitConfigPath: Option.getOrUndefined(explicitConfigPath),
-      homePath,
-      joinPath: runtime.joinPath,
-      xdgConfigHome: Option.getOrUndefined(xdgConfigHome),
-    });
-  }).pipe(Effect.mapError(mapCliConfigError("Unable to resolve the CLI config path.")));
+    const configPath = yield* Effect.cached(
+      Effect.gen(function* () {
+        const homePath = yield* runtime.getHomeDirectory;
+        const explicitConfigPath = yield* optionalTrimmedString(ENV_CLI_CONFIG_PATH);
+        const xdgConfigHome = yield* optionalTrimmedString(ENV_XDG_CONFIG_HOME);
 
-const makeCliConfig = (runtime: CliRuntimeService): CliConfigService => ({
-  authFlowConfig: Effect.gen(function* () {
-    const hostName = yield* runtime.getHostname;
-
-    const value = yield* Config.all({
-      appId: Config.succeed(PUTIO_CLI_APP_ID),
-      clientName: optionalTrimmedString(ENV_CLI_CLIENT_NAME).pipe(
-        Config.map((option) => Option.getOrElse(option, () => `putio-cli@${hostName}`)),
-      ),
-      webAppUrl: optionalTrimmedString(ENV_CLI_WEB_APP_URL).pipe(
-        Config.map((option) => Option.getOrElse(option, () => DEFAULT_PUTIO_WEB_APP_URL)),
-      ),
-    });
-
-    return yield* Effect.try({
-      try: () => decodeAuthFlowConfig(value),
-      catch: mapCliConfigError("Unable to resolve the CLI auth flow configuration."),
-    });
-  }).pipe(Effect.mapError(mapCliConfigError("Unable to resolve the CLI auth flow configuration."))),
-  configPath: resolveConfigPath(runtime),
-  runtimeConfig: Effect.gen(function* () {
-    const apiBaseUrl = yield* optionalTrimmedString(ENV_API_BASE_URL).pipe(
-      Config.map((value) => Option.getOrElse(value, () => DEFAULT_PUTIO_API_BASE_URL)),
+        return buildConfigPath({
+          explicitConfigPath: Option.getOrUndefined(explicitConfigPath),
+          homePath,
+          joinPath: runtime.joinPath,
+          xdgConfigHome: Option.getOrUndefined(xdgConfigHome),
+        });
+      }).pipe(Effect.mapError(toCliConfigError("Unable to resolve the CLI config path."))),
     );
 
-    const token = yield* optionalTrimmedString(ENV_CLI_TOKEN);
-    const uploadBaseUrl = yield* optionalTrimmedString(ENV_UPLOAD_BASE_URL);
-    const profile = yield* optionalTrimmedString(ENV_CLI_PROFILE);
-    const configPath = yield* resolveConfigPath(runtime);
+    const authFlowConfig = yield* Effect.cached(
+      Effect.gen(function* () {
+        const hostName = yield* runtime.getHostname;
 
-    return yield* Effect.try({
-      try: () =>
-        decodeRuntimeConfig({
-          apiBaseUrl,
-          configPath,
-          profile: Option.getOrUndefined(profile),
-          token: Option.getOrUndefined(token),
-          uploadBaseUrl: Option.getOrUndefined(uploadBaseUrl),
-        }),
-      catch: mapCliConfigError("Unable to resolve the CLI runtime configuration."),
-    });
-  }).pipe(Effect.mapError(mapCliConfigError("Unable to resolve the CLI runtime configuration."))),
-});
+        const value = yield* Config.all({
+          appId: Config.succeed(PUTIO_CLI_APP_ID),
+          clientName: optionalTrimmedString(ENV_CLI_CLIENT_NAME).pipe(
+            Config.map((option) => Option.getOrElse(option, () => `putio-cli@${hostName}`)),
+          ),
+          webAppUrl: optionalTrimmedString(ENV_CLI_WEB_APP_URL).pipe(
+            Config.map((option) => Option.getOrElse(option, () => DEFAULT_PUTIO_WEB_APP_URL)),
+          ),
+        });
 
-export const CliConfigLive = Layer.effect(CliConfig, Effect.map(CliRuntime, makeCliConfig));
+        return yield* decodeAuthFlowConfig(value);
+      }).pipe(
+        Effect.mapError(toCliConfigError("Unable to resolve the CLI auth flow configuration.")),
+      ),
+    );
 
-export const resolveCliRuntimeConfig = () =>
-  Effect.flatMap(CliConfig, (config) => config.runtimeConfig);
+    const runtimeConfig = yield* Effect.cached(
+      Effect.gen(function* () {
+        const resolvedConfigPath = yield* configPath;
 
-export const resolveCliConfigPath = () => Effect.flatMap(CliConfig, (config) => config.configPath);
+        return yield* Effect.gen(function* () {
+          const apiBaseUrl = yield* optionalTrimmedString(ENV_API_BASE_URL).pipe(
+            Config.map((value) => Option.getOrElse(value, () => DEFAULT_PUTIO_API_BASE_URL)),
+          );
 
-export const resolveCliAuthFlowConfig = () =>
-  Effect.flatMap(CliConfig, (config) => config.authFlowConfig);
+          const token = yield* optionalTrimmedRedacted(ENV_CLI_TOKEN);
+          const uploadBaseUrl = yield* optionalTrimmedString(ENV_UPLOAD_BASE_URL);
+          const profile = yield* optionalTrimmedString(ENV_CLI_PROFILE);
+
+          return yield* decodeRuntimeConfig({
+            apiBaseUrl,
+            configPath: resolvedConfigPath,
+            profile: Option.getOrUndefined(profile),
+            token: Option.getOrUndefined(token),
+            uploadBaseUrl: Option.getOrUndefined(uploadBaseUrl),
+          });
+        }).pipe(
+          Effect.mapError(toCliConfigError("Unable to resolve the CLI runtime configuration.")),
+        );
+      }),
+    );
+
+    return CliConfig.of({ authFlowConfig, configPath, runtimeConfig });
+  }),
+);
+
+export const resolveCliRuntimeConfig = CliConfig.use((config) => config.runtimeConfig);
+
+export const resolveCliAuthFlowConfig = CliConfig.use((config) => config.authFlowConfig);

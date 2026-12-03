@@ -9,11 +9,13 @@ import {
   getOption,
   jsonOption,
   outputOption,
+  requireFlag,
   resolveMutationInput,
   withAuthedSdk,
   writeDryRunPlan,
   CliCommandInputError,
   checkCommandInput,
+  NonBlankStringSchema,
 } from "../internal/command.js";
 import { dryRunFlag, jsonFlag, outputFlag } from "../internal/command-specs.js";
 import type { JsonInputSpec, CommandSpec } from "../internal/command-specs.js";
@@ -35,12 +37,6 @@ import {
   normalizeSdkOperationResult,
   resolveSdkOperation,
 } from "../internal/sdk-operations.js";
-
-const NonBlankStringSchema = Schema.String.check(
-  Schema.makeFilter((value) =>
-    value.trim().length > 0 ? undefined : "Expected a non-empty string",
-  ),
-);
 
 const DOWNLOAD_TOKEN_PLACEHOLDER = "[account download token]";
 
@@ -73,35 +69,34 @@ const operationOption = operationConfig.option;
 const decodeJsonText = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 const decodeJsonArray = Schema.decodeUnknownOption(Schema.Array(Schema.Json));
 
-const parseSdkArguments = (raw: string) => {
-  const parsed = decodeJsonText(raw);
+const parseSdkArguments = (raw: string) =>
+  Effect.suspend(() =>
+    Option.match(decodeJsonText(raw), {
+      onNone: () =>
+        Effect.fail(
+          new CliCommandInputError({
+            message: "Expected `sdk call --args` to contain valid JSON.",
+          }),
+        ),
+      onSome: (parsed) =>
+        Effect.fromOption(
+          decodeJsonArray(parsed),
+          () =>
+            new CliCommandInputError({
+              message: "Expected `sdk call --args` to contain a JSON array.",
+            }),
+        ),
+    }),
+  );
 
-  if (Option.isNone(parsed)) {
-    throw new CliCommandInputError({
-      message: "Expected `sdk call --args` to contain valid JSON.",
-    });
-  }
-
-  const args = decodeJsonArray(parsed.value);
-
-  if (Option.isNone(args)) {
-    throw new CliCommandInputError({
-      message: "Expected `sdk call --args` to contain a JSON array.",
-    });
-  }
-
-  return args.value;
-};
-
-const resolveExecutionMode = (dryRun: boolean, execute: boolean) => {
-  if (dryRun === execute) {
-    throw new CliCommandInputError({
-      message: "Choose exactly one of `sdk call --dry-run` or `sdk call --execute`.",
-    });
-  }
-
-  return dryRun ? "dry-run" : "execute";
-};
+const resolveExecutionMode = (dryRun: boolean, execute: boolean) =>
+  dryRun === execute
+    ? Effect.fail(
+        new CliCommandInputError({
+          message: "Choose exactly one of `sdk call --dry-run` or `sdk call --execute`.",
+        }),
+      )
+    : Effect.succeed(dryRun ? ("dry-run" as const) : ("execute" as const));
 
 const resolveInput = (input: SdkCallInput) => ({
   args: input.args ?? [],
@@ -140,18 +135,15 @@ const sdkCall = Command.make(
   },
   ({ args, dryRun, execute, json, operation, output }) =>
     Effect.gen(function* () {
-      const mode = yield* checkCommandInput(() => resolveExecutionMode(dryRun, execute));
+      const mode = yield* resolveExecutionMode(dryRun, execute);
 
       const input = yield* resolveMutationInput({
-        buildFromFlags: () => ({
+        fromFlags: Effect.all({
           args: parseSdkArguments(args),
-          operation:
-            getOption(operation) ??
-            (() => {
-              throw new CliCommandInputError({
-                message: "Provide `sdk call --operation` or `sdk call --json`.",
-              });
-            })(),
+          operation: requireFlag(
+            getOption(operation),
+            "Provide `sdk call --operation` or `sdk call --json`.",
+          ),
         }),
         json,
         schema: SdkCallInputSchema,

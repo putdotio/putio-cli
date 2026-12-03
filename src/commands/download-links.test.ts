@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { renderDownloadLinksTerminal } from "../internal/terminal/download-links-terminal.js";
@@ -26,11 +26,13 @@ describe("toOptionalIds", () => {
 describe("resolveDownloadLinksCreateInput", () => {
   it("accepts explicit file ids", () => {
     expect(
-      resolveDownloadLinksCreateInput({
-        cursor: undefined,
-        excludeIds: [2],
-        ids: [1],
-      }),
+      Effect.runSync(
+        resolveDownloadLinksCreateInput({
+          cursor: undefined,
+          excludeIds: [2],
+          ids: [1],
+        }),
+      ),
     ).toEqual({
       cursor: undefined,
       excludeIds: [2],
@@ -40,11 +42,13 @@ describe("resolveDownloadLinksCreateInput", () => {
 
   it("accepts a cursor without ids", () => {
     expect(
-      resolveDownloadLinksCreateInput({
-        cursor: "cursor-1",
-        excludeIds: undefined,
-        ids: undefined,
-      }),
+      Effect.runSync(
+        resolveDownloadLinksCreateInput({
+          cursor: "cursor-1",
+          excludeIds: undefined,
+          ids: undefined,
+        }),
+      ),
     ).toEqual({
       cursor: "cursor-1",
       excludeIds: undefined,
@@ -53,13 +57,17 @@ describe("resolveDownloadLinksCreateInput", () => {
   });
 
   it("rejects empty input", () => {
-    expect(() =>
-      resolveDownloadLinksCreateInput({
-        cursor: undefined,
-        excludeIds: undefined,
-        ids: undefined,
-      }),
-    ).toThrow("Provide at least one --id or a --cursor to create download links.");
+    expect(
+      Effect.runSync(
+        Effect.flip(
+          resolveDownloadLinksCreateInput({
+            cursor: undefined,
+            excludeIds: undefined,
+            ids: undefined,
+          }),
+        ),
+      ).message,
+    ).toBe("Provide at least one --id or a --cursor to create download links.");
   });
 
   it("accepts raw json that matches the create schema", () => {
@@ -69,7 +77,7 @@ describe("resolveDownloadLinksCreateInput", () => {
       ids: [1],
     });
 
-    expect(resolveDownloadLinksCreateInput(input)).toEqual({
+    expect(Effect.runSync(resolveDownloadLinksCreateInput(input))).toEqual({
       cursor: "cursor-1",
       excludeIds: [2],
       ids: [1],

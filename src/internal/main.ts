@@ -1,12 +1,15 @@
 import { Cause, Effect } from "effect";
 
+import { runCli } from "../cli.js";
+import { CliAppLive } from "./app-layer.js";
 import { CliCrashReporter } from "./crash-reporting.js";
+import type { CrashReporterService } from "./crash-reporting.js";
 import { CliOutput, detectOutputModeFromArgv } from "./output-service.js";
 import { CliRuntime, StdoutClosedError } from "./runtime.js";
 
 export const handleCliCause = (cause: Cause.Cause<unknown>) => {
   if (Cause.hasInterruptsOnly(cause)) {
-    return Effect.failCause(cause);
+    return Effect.interrupt;
   }
 
   if (Cause.squash(cause) instanceof StdoutClosedError) {
@@ -31,3 +34,12 @@ export const handleCliCause = (cause: Cause.Cause<unknown>) => {
     }
   });
 };
+
+export const main = (crashReporter: CrashReporterService) =>
+  Effect.scoped(
+    Effect.flatMap(CliRuntime, (runtime) => runCli(runtime.argv)).pipe(
+      Effect.catchCause(handleCliCause),
+      Effect.provide(CliAppLive),
+      Effect.provideService(CliCrashReporter, crashReporter),
+    ),
+  );

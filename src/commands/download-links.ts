@@ -5,7 +5,6 @@ import type { Schema } from "effect";
 import { Effect, Option, Predicate } from "effect";
 
 import {
-  checkCommandInput,
   CliCommandInputError,
   defineIntegerOption,
   defineRepeatedIntegerOption,
@@ -56,21 +55,21 @@ const selectionIds = (value: ReadonlyArray<number> | string | undefined) =>
 
 export const resolveDownloadLinksCreateInput = (
   input: DownloadLinksCreateInput,
-): FilesBulkSelection => {
+): Effect.Effect<FilesBulkSelection, CliCommandInputError> => {
   const excludeIds = toOptionalIds(selectionIds(input.excludeIds));
   const ids = toOptionalIds(selectionIds(input.ids));
 
   if (ids !== undefined) {
-    return { cursor: input.cursor, excludeIds, ids };
+    return Effect.succeed({ cursor: input.cursor, excludeIds, ids });
   }
 
-  if (input.cursor) {
-    return { cursor: input.cursor, excludeIds, ids };
-  }
-
-  throw new CliCommandInputError({
-    message: "Provide at least one --id or a --cursor to create download links.",
-  });
+  return input.cursor
+    ? Effect.succeed({ cursor: input.cursor, excludeIds, ids })
+    : Effect.fail(
+        new CliCommandInputError({
+          message: "Provide at least one --id or a --cursor to create download links.",
+        }),
+      );
 };
 
 const downloadLinksCreate = Command.make(
@@ -86,17 +85,14 @@ const downloadLinksCreate = Command.make(
   ({ cursor, dryRun, excludeIds, ids, json, output }) =>
     Effect.gen(function* () {
       const input = yield* resolveMutationInput({
-        buildFromFlags: () =>
-          resolveDownloadLinksCreateInput({
-            cursor: Option.getOrUndefined(cursor),
-            excludeIds: toOptionalIds(excludeIds),
-            ids: toOptionalIds(ids),
-          }),
+        fromFlags: resolveDownloadLinksCreateInput({
+          cursor: Option.getOrUndefined(cursor),
+          excludeIds: toOptionalIds(excludeIds),
+          ids: toOptionalIds(ids),
+        }),
         json,
         schema: DownloadLinksCreateInputSchema,
-      }).pipe(
-        Effect.flatMap((value) => checkCommandInput(() => resolveDownloadLinksCreateInput(value))),
-      );
+      }).pipe(Effect.flatMap(resolveDownloadLinksCreateInput));
 
       if (dryRun) {
         return yield* writeDryRunPlan("download-links create", input, getOption(output));

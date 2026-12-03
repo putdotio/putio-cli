@@ -15,7 +15,7 @@ import {
 } from "@sentry/core";
 import { ServerRuntimeClient } from "@sentry/core/server";
 import type { ServerRuntimeClientOptions } from "@sentry/core/server";
-import { Context, Layer, Option, Predicate, Schema } from "effect";
+import { Context, Layer, Option, Predicate, Result, Schema } from "effect";
 import packageJson from "../../package.json";
 
 import { buildConfigPath } from "./config.js";
@@ -162,15 +162,13 @@ export const loadCrashReportingPreference = (
       : { disabled: true, reason: "configuration_unavailable" };
   }
 
-  try {
-    const config = parsePersistedConfig(rawConfig);
-
-    return config.telemetry_disabled === true
-      ? { disabled: true, reason: "persisted_opt_out" }
-      : { disabled: false };
-  } catch {
-    return { disabled: true, reason: "configuration_unavailable" };
-  }
+  return Result.match(parsePersistedConfig(rawConfig), {
+    onFailure: () => ({ disabled: true, reason: "configuration_unavailable" }),
+    onSuccess: (config) =>
+      config.telemetry_disabled === true
+        ? { disabled: true, reason: "persisted_opt_out" }
+        : { disabled: false },
+  });
 };
 
 export const resolveCrashReporting = (

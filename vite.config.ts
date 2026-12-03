@@ -54,8 +54,6 @@ export default defineConfig({
         files: [
           "**/*.test.ts",
           "src/test-support/**",
-          "src/bin.ts",
-          "src/sea.ts",
           "src/cli.ts",
           "src/commands/sdk.ts",
           "src/internal/main.ts",
@@ -79,12 +77,6 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/internal/state.ts"],
-        rules: {
-          "effecttsgo/leaking-requirements": "off",
-        },
-      },
-      {
         files: ["src/internal/crash-reporting.test.ts", "src/test-support/run-cli.ts"],
         rules: {
           "@nkzw/no-instanceof": "off",
@@ -93,7 +85,6 @@ export default defineConfig({
     ],
     rules: {
       "effecttsgo/any-unknown-in-error-context": "error",
-      "effecttsgo/lazy-effect": "off",
       "effecttsgo/unsafe-effect-type-assertion": "error",
     },
   },

@@ -9,12 +9,8 @@ import type { CliRuntimeService } from "./runtime.js";
 import { CliSdkLive } from "./sdk.js";
 import { CliStateLive } from "./state.js";
 
-export const CliServicesLive = Layer.mergeAll(
-  NodeServices.layer,
-  CliOutputLive,
-  CliConfigLive,
-  CliSdkLive,
-  CliStateLive,
+export const CliServicesLive = Layer.mergeAll(CliOutputLive, CliSdkLive, CliStateLive).pipe(
+  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, CliConfigLive)),
 );
 
 export const CliAppLive = CliServicesLive.pipe(Layer.provideMerge(CliRuntimeLive));

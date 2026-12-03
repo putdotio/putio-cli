@@ -1,7 +1,5 @@
 import { Predicate, Schema, SchemaAST } from "effect";
 
-const NonEmptyStringSchema = Schema.String.check(Schema.isNonEmpty());
-
 const OutputModeSchema = Schema.Literals(["json", "text", "ndjson"] as const);
 
 const InternalRendererSchema = Schema.Literals(["json", "terminal", "ndjson"] as const);
@@ -56,7 +54,7 @@ type JsonProperty = {
 };
 
 const JsonPropertySchema: Schema.Codec<JsonProperty> = Schema.Struct({
-  name: NonEmptyStringSchema,
+  name: Schema.NonEmptyString,
   required: Schema.Boolean,
   schema: Schema.suspend((): Schema.Codec<JsonInputSpec> => JsonInputSpecSchema),
 });
@@ -64,7 +62,7 @@ const JsonPropertySchema: Schema.Codec<JsonProperty> = Schema.Struct({
 const JsonObjectSchema = Schema.Struct({
   kind: Schema.Literal("object"),
   properties: Schema.Array(JsonPropertySchema),
-  rules: Schema.optional(Schema.Array(NonEmptyStringSchema)),
+  rules: Schema.optional(Schema.Array(Schema.NonEmptyString)),
 });
 
 const JsonArraySchema = Schema.Struct({
@@ -85,12 +83,12 @@ const JsonInputSpecSchema: Schema.Codec<JsonInputSpec> = Schema.Union([
 ] as const);
 
 const CommandOptionSchema = Schema.Struct({
-  choices: Schema.optional(Schema.Array(NonEmptyStringSchema)),
+  choices: Schema.optional(Schema.Array(Schema.NonEmptyString)),
   defaultValue: Schema.optional(
-    Schema.Union([NonEmptyStringSchema, Schema.Finite, Schema.Boolean] as const),
+    Schema.Union([Schema.NonEmptyString, Schema.Finite, Schema.Boolean] as const),
   ),
-  description: Schema.optional(NonEmptyStringSchema),
-  name: NonEmptyStringSchema,
+  description: Schema.optional(Schema.NonEmptyString),
+  name: Schema.NonEmptyString,
   repeated: Schema.Boolean,
   required: Schema.Boolean,
   type: CommandOptionTypeSchema,
@@ -99,9 +97,9 @@ const CommandOptionSchema = Schema.Struct({
 export type CommandOption = Schema.Schema.Type<typeof CommandOptionSchema>;
 
 const CommandArgumentSchema = Schema.Struct({
-  choices: Schema.optional(Schema.Array(NonEmptyStringSchema)),
-  description: Schema.optional(NonEmptyStringSchema),
-  name: NonEmptyStringSchema,
+  choices: Schema.optional(Schema.Array(Schema.NonEmptyString)),
+  description: Schema.optional(Schema.NonEmptyString),
+  name: Schema.NonEmptyString,
   required: Schema.Boolean,
   type: CommandOptionTypeSchema,
 });
@@ -128,10 +126,10 @@ const CommandAuthSchema = Schema.Struct({
 export const CommandDescriptorSchema = Schema.Struct({
   auth: CommandAuthSchema,
   capabilities: CommandCapabilitiesSchema,
-  command: NonEmptyStringSchema,
+  command: Schema.NonEmptyString,
   input: CommandInputSchema,
   kind: CommandKindSchema,
-  purpose: NonEmptyStringSchema,
+  purpose: Schema.NonEmptyString,
 });
 
 export const CliOutputContractSchema = Schema.Struct({
