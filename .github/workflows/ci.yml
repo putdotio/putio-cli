@@ -56,6 +56,90 @@ jobs:
       - if: ${{ !cancelled() }}
         uses: putdotio/.github/.github/actions/scan@5f34c3a75a452ff6e72662483d657b50c3f8bc3a # v2.3.5
 
+  verify-engines-minimum:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
+    name: Verify CLI on the engines minimum
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pin Node to the engines minimum
+        id: engines
+        run: |
+          set -euo pipefail
+          range="$(jq -r '.engines.node' package.json)"
+          if [[ ! "$range" =~ ^\>=([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "unsupported engines.node range: $range" >&2
+            exit 1
+          fi
+          echo "${BASH_REMATCH[1]}" > .node-version
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Vite+
+        uses: ./.github/actions/setup-vp # zizmor: ignore[self-repository]
+        with:
+          node-version-file: ".node-version"
+          cache: true
+
+      - name: Confirm Node version
+        env:
+          EXPECTED_NODE_VERSION: ${{ steps.engines.outputs.version }}
+        run: |
+          set -euo pipefail
+          actual="$(node --version)"
+          if [[ "$actual" != "v${EXPECTED_NODE_VERSION}" ]]; then
+            echo "expected Node v${EXPECTED_NODE_VERSION}, got ${actual}" >&2
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: vp install
+
+      - name: Run tests
+        run: vp test run
+
+      - name: Smoke-test the packed install
+        run: vp run smoke:pack
+
+  verify-windows-sea:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
+    name: Verify Windows SEA binary
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+
+    steps:
+      - name: Preserve LF patch files
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Vite+
+        uses: ./.github/actions/setup-vp # zizmor: ignore[self-repository]
+        with:
+          node-version-file: ".node-version"
+          cache: true
+
+      - name: Install dependencies
+        run: vp install
+
+      - name: Build SEA binary
+        run: vp run build:sea
+
+      - name: Verify SEA binary
+        run: vp run verify:sea
+
   release:
     if: >-
       ${{
