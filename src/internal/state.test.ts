@@ -4,9 +4,11 @@ import { join } from "node:path";
 
 import {
   Cause,
+  Clock,
   ConfigProvider,
   Effect,
   Exit,
+  Fiber,
   FileSystem,
   Layer,
   Option,
@@ -14,10 +16,13 @@ import {
   Redacted,
   Result,
 } from "effect";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { TestClock } from "effect/testing";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { runCli } from "../cli.js";
 import { makeCliAppLayer } from "./app-layer.js";
 import { buildConfigPath, CliConfigLive } from "./config.js";
+import { handleCliCause } from "./main.js";
 import { CliRuntime, makeCliRuntime } from "./runtime.js";
 import {
   AuthStateError,
@@ -236,6 +241,72 @@ describe("resolveConfigPath", () => {
         .telemetry_disabled,
     ).toBe(true);
     await expect(stat(lockPath)).rejects.toThrow();
+  });
+
+  it("exits 1 with the busy-lock message once retries run out on a held lock", async () => {
+    const dir = await makeTempDirectory();
+    const configPath = join(dir, "config.json");
+    const lockPath = `${configPath}.lock`;
+    const argv = ["node", "putio", "telemetry", "disable", "--output", "json"];
+    const heldAt = Date.now();
+    const stderr: Array<string> = [];
+    let exitCode: number | undefined;
+    await writeFile(lockPath, "other-process", "utf8");
+    vi.spyOn(console, "error").mockImplementation((...args) => {
+      stderr.push(args.join(" "));
+    });
+
+    try {
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(heldAt);
+
+          const fiber = yield* Effect.forkChild(
+            runCli(argv).pipe(Effect.catchCause(handleCliCause)),
+          );
+
+          while (fiber.pollUnsafe() === undefined) {
+            const now = new Date(yield* Clock.currentTimeMillis);
+            yield* Effect.promise(() => utimes(lockPath, now, now));
+            yield* TestClock.adjust("25 millis");
+            yield* TestClock.withLive(Effect.sleep("1 millis"));
+          }
+
+          yield* Fiber.join(fiber);
+          expect((yield* Clock.currentTimeMillis) - heldAt).toBeGreaterThanOrEqual(600 * 25);
+        }).pipe(
+          Effect.scoped,
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown({ PUTIO_CLI_CONFIG_PATH: configPath }),
+          ),
+          Effect.provide(
+            Layer.merge(
+              makeCliAppLayer(
+                makeCliRuntime({
+                  argv,
+                  homeDirectory: dir,
+                  isInteractiveTerminal: false,
+                  setExitCode: (code) => {
+                    exitCode = code;
+                  },
+                }),
+              ),
+              TestClock.layer(),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      vi.restoreAllMocks();
+    }
+
+    expect(exitCode).toBe(1);
+    expect(stderr.join("\n")).toContain(
+      `Another putio process is updating the config; if none is running, remove ${lockPath}.`,
+    );
+    await expect(readFile(lockPath, "utf8")).resolves.toBe("other-process");
+    await expect(stat(configPath)).rejects.toThrow();
   });
 
   it("persists and clears the telemetry opt-out without changing auth state", async () => {
