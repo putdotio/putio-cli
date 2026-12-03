@@ -386,8 +386,7 @@ const transfersWatch = Command.make(
       const writeWatchOutput = (value: TransferWatchResult<Transfer>) =>
         writeReadOutput({
           command: "transfers watch",
-          output: controls.output,
-          outputMode: controls.outputMode,
+          controls,
           renderTerminalValue: (terminalValue) =>
             [
               renderTransferWatchFinishedTerminal({
@@ -398,7 +397,6 @@ const transfersWatch = Command.make(
               "",
               renderTransfersTerminal({ transfers: [terminalValue.transfer] }),
             ].join("\n"),
-          requestedFields: controls.requestedFields,
           value,
         });
 

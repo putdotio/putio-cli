@@ -38,10 +38,8 @@ export const whoamiCommand = Command.make(
 
       yield* writeReadOutput({
         command: "whoami",
-        output: controls.output,
-        outputMode: controls.outputMode,
+        controls,
         renderTerminalValue: renderWhoamiTerminal,
-        requestedFields: controls.requestedFields,
         value: {
           auth: {
             source: auth.source,

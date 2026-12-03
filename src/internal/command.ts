@@ -638,24 +638,22 @@ export const collectAllCursorPages = <A extends Record<string, unknown>, E, R>(i
 
 export const writeReadOutput = <A extends Record<string, unknown>>(input: {
   readonly command: string;
-  readonly output: RequestedOutputMode;
-  readonly outputMode: OutputMode;
+  readonly controls: ReadOutputControls;
   readonly renderTerminalValue: (value: A) => string;
-  readonly requestedFields: ReadonlyArray<string> | undefined;
   readonly value: A;
 }) =>
   Effect.gen(function* () {
-    if (isStructuredOutputMode(input.outputMode)) {
+    if (isStructuredOutputMode(input.controls.outputMode)) {
       const selectedValue = yield* selectTopLevelFields({
         command: input.command,
-        requestedFields: input.requestedFields,
+        requestedFields: input.controls.requestedFields,
         value: input.value,
       });
 
-      return yield* writeOutput(selectedValue, input.output, renderJson);
+      return yield* writeOutput(selectedValue, input.controls.output, renderJson);
     }
 
-    return yield* writeOutput(input.value, input.output, input.renderTerminalValue);
+    return yield* writeOutput(input.value, input.controls.output, input.renderTerminalValue);
   });
 
 export const writeReadPages = <A extends Record<string, unknown>, E, R>(input: {
@@ -681,10 +679,8 @@ export const writeReadPages = <A extends Record<string, unknown>, E, R>(input: {
 
       return yield* writeReadOutput({
         command: input.command,
-        output: input.controls.output,
-        outputMode: input.controls.outputMode,
+        controls: input.controls,
         renderTerminalValue: input.renderTerminalValue,
-        requestedFields: input.controls.requestedFields,
         value,
       });
     }

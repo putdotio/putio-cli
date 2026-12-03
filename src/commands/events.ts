@@ -85,10 +85,8 @@ const eventsList = Command.make(
 
       yield* writeReadOutput({
         command: "events list",
-        output: controls.output,
-        outputMode: controls.outputMode,
+        controls,
         renderTerminalValue: renderEventsTerminal,
-        requestedFields: controls.requestedFields,
         value: result,
       });
     }),
