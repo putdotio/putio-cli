@@ -61,20 +61,36 @@ describe("sanitizeTerminalValue", () => {
 });
 
 describe("sanitizeTerminalText", () => {
-  it("redacts bearer tokens and token-like assignments", () => {
-    expect(
-      sanitizeTerminalText(
-        'Authorization: Bearer secret-token auth_token="another-secret" password=hunter2',
-      ),
-    ).toBe('Authorization: Bearer [REDACTED] auth_token="[REDACTED]" password=[REDACTED]');
+  it.each([
+    ["Authorization: Bearer secret-token", "Authorization: Bearer [REDACTED]"],
+    ["Bearer secret-token", "Bearer [REDACTED]"],
+    ["Authorization: Token secret-token", "Authorization: Token [REDACTED]"],
+    ["authorization:token secret-token", "authorization:token [REDACTED]"],
+    ['{"Authorization":"Token secret-token"}', '{"Authorization":"Token [REDACTED]"}'],
+    ['auth_token="secret-token" password=hunter2', 'auth_token="[REDACTED]" password=[REDACTED]'],
+    [
+      "https://api.put.io/v2/files/1/download/file.txt?oauth_token=secret-token&x=1",
+      "https://api.put.io/v2/files/1/download/file.txt?oauth_token=[REDACTED]&x=1",
+    ],
+    [
+      "https://api.put.io/v2/account/info?token=secret-token",
+      "https://api.put.io/v2/account/info?token=[REDACTED]",
+    ],
+    [
+      "next=%2Fv2%2Ffiles%3Foauth_token%3Dsecret-token%26x%3D1",
+      "next=%2Fv2%2Ffiles%3Foauth_token%3D[REDACTED]%26x%3D1",
+    ],
+    ["next=%2Fv2%3Ftoken%3dsecret-token", "next=%2Fv2%3Ftoken%3d[REDACTED]"],
+    ["redirect=%3Faccess_token%3Dsecret-token", "redirect=%3Faccess_token%3D[REDACTED]"],
+  ])("redacts credentials in %s", (input, expected) => {
+    expect(sanitizeTerminalText(input)).toBe(expected);
   });
 
-  it("redacts token query parameters inside URLs", () => {
-    expect(
-      sanitizeTerminalText(
-        "https://api.put.io/v2/files/1/download/file.txt?oauth_token=secret-token&x=1",
-      ),
-    ).toBe("https://api.put.io/v2/files/1/download/file.txt?oauth_token=[REDACTED]&x=1");
+  it("leaves text without credentials untouched", () => {
+    const benign =
+      "Token budget exhausted; see https://api.put.io/v2/files/list?parent_id=0&per_page=10 for 3 files";
+
+    expect(sanitizeTerminalText(benign)).toBe(benign);
   });
 
   it("removes terminal control characters", () => {
