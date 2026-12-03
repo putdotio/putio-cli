@@ -152,6 +152,8 @@ jobs:
     name: Release CLI
     needs:
       - verify
+      - verify-engines-minimum
+      - verify-windows-sea
     runs-on: ubuntu-latest # npm Trusted Publishing rejects self-hosted runners
     timeout-minutes: 20
     env:
