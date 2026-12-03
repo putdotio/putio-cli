@@ -193,7 +193,6 @@ catalogs:
 overrides:
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vitest: 5.1.1
-  '@putdotio/sdk>effect': 4.2.0
 
 importers:
 
@@ -225,8 +224,8 @@ importers:
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(vitest@5.1.1)
       '@putdotio/sdk':
-        specifier: 18.1.0
-        version: 18.1.0
+        specifier: 19.1.0
+        version: 19.1.0(effect@4.2.0)
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -1068,9 +1067,11 @@ packages:
   '@polka/url@1.0.0-next.29':
     resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
 
-  '@putdotio/sdk@18.1.0':
-    resolution: {integrity: sha512-fdmuJ54kzhU9j64ET0/2eh2Y3af4rsJBOZsXqWRxZKS8gx5CLMNjaNzbTRG7eqUtaN5Gig8LVGc7UI3o6BUntA==}
+  '@putdotio/sdk@19.1.0':
+    resolution: {integrity: sha512-+L0DWS+sVCpn0NqTezz5bTRZIUNjEYrcHPJz4ZWy3+QkjrQUXwRZhxtxlzP9wSIfHZNsyTSm8gEKlBofw2A2yg==}
     engines: {node: '>=24.19.0'}
+    peerDependencies:
+      effect: ^4.2.0
 
   '@redis/bloom@6.2.1':
     resolution: {integrity: sha512-huQgNLaCIZfQ9SeLn4q9124uOUd8HbZDYHwwUzNcRgHqCHiHKl2dDxMqJCeWh8cMqZAoWuHR8XnWbDMIf+o7ag==}
@@ -2564,7 +2565,7 @@ snapshots:
 
   '@polka/url@1.0.0-next.29': {}
 
-  '@putdotio/sdk@18.1.0':
+  '@putdotio/sdk@19.1.0(effect@4.2.0)':
     dependencies:
       effect: 4.2.0
 
