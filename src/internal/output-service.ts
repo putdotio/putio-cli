@@ -121,7 +121,7 @@ const isSensitiveKey = (key: string) => {
 const redactSensitiveText = (value: string) =>
   value
     .replaceAll(
-      /(Authorization\s*:\s*Bearer\s+)([A-Za-z0-9._~+/=-]+)/gi,
+      /(Authorization["']?\s*:\s*["']?(?:Bearer|Token)\s+)([A-Za-z0-9._~+/=-]+)/gi,
       (_match, prefix: string) => `${prefix}${REDACTED_VALUE}`,
     )
     .replaceAll(
@@ -134,6 +134,10 @@ const redactSensitiveText = (value: string) =>
     )
     .replaceAll(
       /([?&](?:auth_?token|access_?token|refresh_?token|oauth_?token|token)=)([^&\s]+)/gi,
+      (_match, prefix: string) => `${prefix}${REDACTED_VALUE}`,
+    )
+    .replaceAll(
+      /((?:auth_?token|access_?token|refresh_?token|oauth_?token|token)%3D)([^&%\s"',}]+)/gi,
       (_match, prefix: string) => `${prefix}${REDACTED_VALUE}`,
     );
 
