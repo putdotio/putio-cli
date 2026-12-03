@@ -125,7 +125,7 @@ const redactSensitiveText = (value: string) =>
       (_match, prefix: string) => `${prefix}${REDACTED_VALUE}`,
     )
     .replaceAll(
-      /((?:auth_?token|access_?token|refresh_?token|oauth_?token|token|password|secret|cookie)["']?\s*[:=]\s*["']?)([^"'&,\s}]+)/gi,
+      /((?:auth_?token|access_?token|refresh_?token|oauth_?token|token|password|secret|cookie)["']?\s*[:=]\s*["']?)([^"'&,\s}<>]+)/gi,
       (_match, prefix: string) => `${prefix}${REDACTED_VALUE}`,
     )
     .replaceAll(
@@ -133,7 +133,7 @@ const redactSensitiveText = (value: string) =>
       (_match, prefix: string) => `${prefix}${REDACTED_VALUE}`,
     )
     .replaceAll(
-      /([?&](?:auth_?token|access_?token|refresh_?token|oauth_?token|token)=)([^&\s]+)/gi,
+      /([?&](?:auth_?token|access_?token|refresh_?token|oauth_?token|token)=)([^&#\s"'<>]+)/gi,
       (_match, prefix: string) => `${prefix}${REDACTED_VALUE}`,
     )
     .replaceAll(

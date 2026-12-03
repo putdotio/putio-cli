@@ -82,6 +82,18 @@ describe("sanitizeTerminalText", () => {
     ],
     ["next=%2Fv2%3Ftoken%3dsecret-token", "next=%2Fv2%3Ftoken%3d[REDACTED]"],
     ["redirect=%3Faccess_token%3Dsecret-token", "redirect=%3Faccess_token%3D[REDACTED]"],
+    [
+      '"https://api.put.io/v2/files/1/download?oauth_token=secret-token"',
+      '"https://api.put.io/v2/files/1/download?oauth_token=[REDACTED]"',
+    ],
+    [
+      '{"url":"https://api.put.io/v2/files/1/stream?token=secret-token","id":1}',
+      '{"url":"https://api.put.io/v2/files/1/stream?token=[REDACTED]","id":1}',
+    ],
+    [
+      "<https://api.put.io/?oauth_token=secret-token>",
+      "<https://api.put.io/?oauth_token=[REDACTED]>",
+    ],
   ])("redacts credentials in %s", (input, expected) => {
     expect(sanitizeTerminalText(input)).toBe(expected);
   });
