@@ -628,14 +628,12 @@ const filesStartFromGet = Command.make(
 
       yield* writeReadOutput({
         command: "files start-from get",
-        output: controls.output,
-        outputMode: controls.outputMode,
+        controls,
         renderTerminalValue: (value) =>
           translate("cli.files.terminal.startFrom", {
             fileId: value.file_id,
             seconds: value.start_from,
           }),
-        requestedFields: controls.requestedFields,
         value: result,
       });
     }),
@@ -783,10 +781,8 @@ const filesHlsManifest = Command.make(
 
       yield* writeReadOutput({
         command: "files hls-manifest",
-        output: controls.output,
-        outputMode: controls.outputMode,
+        controls,
         renderTerminalValue: (value) => value.manifest,
-        requestedFields: controls.requestedFields,
         value: result,
       });
     }),

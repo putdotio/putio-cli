@@ -138,10 +138,8 @@ const downloadLinksGet = Command.make(
 
       yield* writeReadOutput({
         command: "download-links get",
-        output: controls.output,
-        outputMode: controls.outputMode,
+        controls,
         renderTerminalValue: renderDownloadLinksTerminal,
-        requestedFields: controls.requestedFields,
         value: result,
       });
     }),
