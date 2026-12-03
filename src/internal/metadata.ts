@@ -3,7 +3,7 @@ import { Schema } from "effect";
 
 import { translate } from "../i18n/index.js";
 
-import type { Command } from "effect/cli";
+import { cliCommand } from "../cli.js";
 
 import {
   CliOutputContractSchema,
@@ -134,10 +134,9 @@ const makeAutomationContract = (
 };
 
 export const describeCli = (
-  root: Command.Command.Any,
   crashReporting: CrashReportingDecision = { enabled: true },
 ): CliMetadata => {
-  const commandCatalog = describeCommandTree(root);
+  const commandCatalog = describeCommandTree(cliCommand);
 
   return decodeCliMetadata({
     automation: makeAutomationContract(commandCatalog),

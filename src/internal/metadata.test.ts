@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { cliCommand } from "../cli.js";
 import { describeCli } from "./metadata.js";
 
 describe("describeCli", () => {
   it("returns agent-facing command metadata", () => {
-    const metadata = describeCli(cliCommand);
+    const metadata = describeCli();
     const describeCommand = metadata.commands.find((command) => command.command === "describe");
     const whoamiCommand = metadata.commands.find((command) => command.command === "whoami");
     const filesListCommand = metadata.commands.find((command) => command.command === "files list");
@@ -283,14 +282,14 @@ describe("describeCli", () => {
   });
 
   it("reports an effective crash-reporting opt-out", () => {
-    const metadata = describeCli(cliCommand, { enabled: false, reason: "persisted_opt_out" });
+    const metadata = describeCli({ enabled: false, reason: "persisted_opt_out" });
 
     expect(metadata.crashReporting.enabled).toBe(false);
     expect(metadata.crashReporting.disabledReason).toBe("persisted_opt_out");
   });
 
   it("reports a source build without injected crash-reporting configuration", () => {
-    const metadata = describeCli(cliCommand, {
+    const metadata = describeCli({
       enabled: false,
       reason: "build_configuration_unavailable",
     });

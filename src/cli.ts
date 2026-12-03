@@ -29,16 +29,10 @@ import {
 import type { CliSdk } from "./internal/sdk.js";
 import type { CliState } from "./internal/state.js";
 
-const describedTree = (): Command.Command.Any => cliCommand;
-
 const describeCommand = Command.make("describe", { output: outputOption }, ({ output }) =>
   Effect.gen(function* () {
     const crashReporter = yield* CliCrashReporter;
-    yield* writeOutput(
-      describeCli(describedTree(), crashReporter.decision),
-      getOption(output),
-      renderJson,
-    );
+    yield* writeOutput(describeCli(crashReporter.decision), getOption(output), renderJson);
   }),
 ).pipe(
   withCommandMetadata(translate("cli.metadata.describe"), {
