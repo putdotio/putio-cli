@@ -1,4 +1,4 @@
-import { Command } from "effect/cli";
+import { Command, Flag } from "effect/cli";
 import { DownloadLinksCreateInputSchema } from "@putdotio/sdk";
 import type { FilesBulkSelection } from "@putdotio/sdk";
 import type { Schema } from "effect";
@@ -6,9 +6,7 @@ import { Effect, Option, Predicate } from "effect";
 
 import {
   CliCommandInputError,
-  defineIntegerOption,
-  defineRepeatedIntegerOption,
-  defineTextOption,
+  repeatedIntegerOption,
   dryRunOption,
   fieldsOption,
   getOption,
@@ -20,28 +18,16 @@ import {
   writeDryRunPlan,
   writeReadOutput,
 } from "../internal/command.js";
-import {
-  dryRunFlag,
-  fieldsFlag,
-  jsonFlag,
-  jsonInputSpecFromSchema,
-  outputFlag,
-} from "../internal/command-specs.js";
-import type { CommandSpec } from "../internal/command-specs.js";
+import { jsonInputSpecFromSchema, withCommandMetadata } from "../internal/command-specs.js";
 import { translate } from "../i18n/index.js";
 import { withTerminalLoader } from "../internal/loader-service.js";
 import { writeOutput } from "../internal/output-service.js";
 import { renderDownloadLinksTerminal } from "../internal/terminal/download-links-terminal.js";
 
-const cursorConfig = defineTextOption("cursor", { optional: true });
-const downloadLinksIdConfig = defineIntegerOption("id");
-const idsConfig = defineRepeatedIntegerOption("id");
-const excludeIdsConfig = defineRepeatedIntegerOption("exclude-id");
-
-const cursorOption = cursorConfig.option;
-const downloadLinksIdOption = downloadLinksIdConfig.option;
-const idsOption = idsConfig.option;
-const excludeIdsOption = excludeIdsConfig.option;
+const cursorOption = Flag.String("cursor").pipe(Flag.optional);
+const downloadLinksIdOption = Flag.Int("id");
+const idsOption = repeatedIntegerOption("id");
+const excludeIdsOption = repeatedIntegerOption("exclude-id");
 
 export const toOptionalIds = (values: ReadonlyArray<number>) =>
   values.length > 0 ? values : undefined;
@@ -112,6 +98,20 @@ const downloadLinksCreate = Command.make(
         (value) => `download-links job id: ${value.id}`,
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.downloadLinksCreate"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: true,
+      fieldSelection: false,
+      rawJsonInput: true,
+      streaming: false,
+    },
+    json: jsonInputSpecFromSchema(DownloadLinksCreateInputSchema, [
+      "Provide at least one ids entry or a cursor value.",
+    ]),
+    kind: "write",
+  }),
 );
 
 const downloadLinksGet = Command.make(
@@ -143,39 +143,8 @@ const downloadLinksGet = Command.make(
         value: result,
       });
     }),
-);
-
-export const downloadLinksCommand = Command.make("download-links", {}, () => Effect.void).pipe(
-  Command.withSubcommands([downloadLinksCreate, downloadLinksGet]),
-);
-
-export const downloadLinksCommandSpecs = [
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: true,
-      fieldSelection: false,
-      rawJsonInput: true,
-      streaming: false,
-    },
-    command: "download-links create",
-    input: {
-      flags: [
-        cursorConfig.flag,
-        dryRunFlag(),
-        excludeIdsConfig.flag,
-        idsConfig.flag,
-        jsonFlag(),
-        outputFlag(),
-      ],
-      json: jsonInputSpecFromSchema(DownloadLinksCreateInputSchema, [
-        "Provide at least one ids entry or a cursor value.",
-      ]),
-    },
-    kind: "write",
-    purpose: translate("cli.metadata.downloadLinksCreate"),
-  },
-  {
+).pipe(
+  withCommandMetadata(translate("cli.metadata.downloadLinksGet"), {
     auth: { required: true },
     capabilities: {
       dryRun: false,
@@ -183,9 +152,10 @@ export const downloadLinksCommandSpecs = [
       rawJsonInput: false,
       streaming: false,
     },
-    command: "download-links get",
-    input: { flags: [fieldsFlag(), downloadLinksIdConfig.flag, outputFlag()] },
     kind: "read",
-    purpose: translate("cli.metadata.downloadLinksGet"),
-  },
-] satisfies ReadonlyArray<CommandSpec>;
+  }),
+);
+
+export const downloadLinksCommand = Command.make("download-links", {}, () => Effect.void).pipe(
+  Command.withSubcommands([downloadLinksCreate, downloadLinksGet]),
+);

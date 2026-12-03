@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { cliCommand } from "../cli.js";
 import { describeCli } from "./metadata.js";
 
 describe("describeCli", () => {
   it("returns agent-facing command metadata", () => {
-    const metadata = describeCli();
+    const metadata = describeCli(cliCommand);
     const describeCommand = metadata.commands.find((command) => command.command === "describe");
     const whoamiCommand = metadata.commands.find((command) => command.command === "whoami");
     const filesListCommand = metadata.commands.find((command) => command.command === "files list");
@@ -83,11 +84,11 @@ describe("describeCli", () => {
       "describe",
       "brand",
       "version",
-      "auth approve",
-      "auth login",
       "auth status",
+      "auth login",
       "auth logout",
       "auth preview",
+      "auth approve",
       "auth profiles list",
       "auth profiles use",
       "auth profiles remove",
@@ -95,10 +96,6 @@ describe("describeCli", () => {
       "download-links create",
       "download-links get",
       "events list",
-      "files hls-manifest",
-      "files start-from get",
-      "files start-from set",
-      "files start-from reset",
       "files list",
       "files search",
       "files mkdir",
@@ -106,6 +103,10 @@ describe("describeCli", () => {
       "files rename",
       "files move",
       "files delete",
+      "files hls-manifest",
+      "files start-from get",
+      "files start-from set",
+      "files start-from reset",
       "search",
       "sdk list",
       "sdk call",
@@ -282,14 +283,14 @@ describe("describeCli", () => {
   });
 
   it("reports an effective crash-reporting opt-out", () => {
-    const metadata = describeCli({ enabled: false, reason: "persisted_opt_out" });
+    const metadata = describeCli(cliCommand, { enabled: false, reason: "persisted_opt_out" });
 
     expect(metadata.crashReporting.enabled).toBe(false);
     expect(metadata.crashReporting.disabledReason).toBe("persisted_opt_out");
   });
 
   it("reports a source build without injected crash-reporting configuration", () => {
-    const metadata = describeCli({
+    const metadata = describeCli(cliCommand, {
       enabled: false,
       reason: "build_configuration_unavailable",
     });

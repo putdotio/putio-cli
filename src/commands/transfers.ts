@@ -4,10 +4,7 @@ import type { Transfer } from "@putdotio/sdk";
 import { Effect, Option, Schema } from "effect";
 
 import {
-  defineIntegerOption,
-  defineRepeatedIntegerOption,
-  defineRepeatedTextOption,
-  defineTextOption,
+  repeatedIntegerOption,
   dryRunOption,
   fieldsOption,
   getOption,
@@ -25,15 +22,7 @@ import {
   writeReadOutput,
   writeReadPages,
 } from "../internal/command.js";
-import {
-  dryRunFlag,
-  fieldsFlag,
-  jsonFlag,
-  jsonInputSpecFromSchema,
-  outputFlag,
-  pageAllFlag,
-} from "../internal/command-specs.js";
-import type { CommandSpec } from "../internal/command-specs.js";
+import { jsonInputSpecFromSchema, withCommandMetadata } from "../internal/command-specs.js";
 import { translate } from "../i18n/index.js";
 import { withTerminalLoader } from "../internal/loader-service.js";
 import { writeOutput } from "../internal/output-service.js";
@@ -41,25 +30,15 @@ import { renderTransfersTerminal } from "../internal/terminal/transfers-terminal
 import { watchTransfer } from "../internal/transfer-watch.js";
 import type { TransferWatchResult } from "../internal/transfer-watch.js";
 
-const perPageConfig = defineIntegerOption("per-page", { optional: true });
-const callbackUrlConfig = defineTextOption("callback-url", { optional: true });
-const transferIdConfig = defineIntegerOption("id");
-const transferIdsConfig = defineRepeatedIntegerOption("id");
-const saveParentIdConfig = defineIntegerOption("save-parent-id", { optional: true });
-const intervalSecondsConfig = defineIntegerOption("interval-seconds", { optional: true });
-const timeoutSecondsConfig = defineIntegerOption("timeout-seconds", { optional: true });
-const urlConfig = defineRepeatedTextOption("url");
-const optionalTransferIdConfig = defineIntegerOption("id", { optional: true });
-
-const perPageOption = perPageConfig.option;
-const callbackUrlOption = callbackUrlConfig.option;
-const transferIdOption = transferIdConfig.option;
-const transferIdsOption = transferIdsConfig.option;
-const saveParentIdOption = saveParentIdConfig.option;
-const intervalSecondsOption = intervalSecondsConfig.option;
-const timeoutSecondsOption = timeoutSecondsConfig.option;
-const urlOption = urlConfig.option;
-const optionalTransferIdOption = optionalTransferIdConfig.option;
+const perPageOption = Flag.Int("per-page").pipe(Flag.optional);
+const callbackUrlOption = Flag.String("callback-url").pipe(Flag.optional);
+const transferIdOption = Flag.Int("id");
+const transferIdsOption = repeatedIntegerOption("id");
+const saveParentIdOption = Flag.Int("save-parent-id").pipe(Flag.optional);
+const intervalSecondsOption = Flag.Int("interval-seconds").pipe(Flag.optional);
+const timeoutSecondsOption = Flag.Int("timeout-seconds").pipe(Flag.optional);
+const urlOption = Flag.String("url").pipe(Flag.atLeast(0));
+const optionalTransferIdOption = Flag.Int("id").pipe(Flag.optional);
 
 const WATCH_TERMINAL_STATUSES = ["COMPLETED", "ERROR", "SEEDING"] as const;
 
@@ -170,6 +149,17 @@ const transfersList = Command.make(
         }),
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.transfersList"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: true,
+      rawJsonInput: false,
+      streaming: true,
+    },
+    kind: "read",
+  }),
 );
 
 const transfersAdd = Command.make(
@@ -212,6 +202,18 @@ const transfersAdd = Command.make(
 
       yield* writeOutput(result, getOption(output), renderTransferAddResult);
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.transfersAdd"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: true,
+      fieldSelection: false,
+      rawJsonInput: true,
+      streaming: false,
+    },
+    json: jsonInputSpecFromSchema(TransfersAddInputSchema),
+    kind: "write",
+  }),
 );
 
 const transfersCancel = Command.make(
@@ -245,6 +247,18 @@ const transfersCancel = Command.make(
         translate("cli.transfers.command.cancelled", { ids: input.ids.join(", ") }),
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.transfersCancel"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: true,
+      fieldSelection: false,
+      rawJsonInput: true,
+      streaming: false,
+    },
+    json: jsonInputSpecFromSchema(TransfersCancelInputSchema),
+    kind: "write",
+  }),
 );
 
 const transfersRetry = Command.make(
@@ -281,6 +295,18 @@ const transfersRetry = Command.make(
         renderTransfersTerminal({ transfers: [value] }),
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.transfersRetry"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: true,
+      fieldSelection: false,
+      rawJsonInput: true,
+      streaming: false,
+    },
+    json: jsonInputSpecFromSchema(TransfersSingleIdInputSchema),
+    kind: "write",
+  }),
 );
 
 const transfersClean = Command.make(
@@ -317,6 +343,18 @@ const transfersClean = Command.make(
           : translate("cli.transfers.command.cleaningNone"),
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.transfersClean"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: true,
+      fieldSelection: false,
+      rawJsonInput: true,
+      streaming: false,
+    },
+    json: jsonInputSpecFromSchema(TransfersCleanInputSchema),
+    kind: "write",
+  }),
 );
 
 const transfersReannounce = Command.make(
@@ -353,6 +391,18 @@ const transfersReannounce = Command.make(
         translate("cli.transfers.command.reannounced", { id: value.id }),
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.transfersReannounce"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: true,
+      fieldSelection: false,
+      rawJsonInput: true,
+      streaming: false,
+    },
+    json: jsonInputSpecFromSchema(TransfersSingleIdInputSchema),
+    kind: "write",
+  }),
 );
 
 const transfersWatch = Command.make(
@@ -419,6 +469,17 @@ const transfersWatch = Command.make(
         yield* writeWatchOutput(result);
       }
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.transfersWatch"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: true,
+      rawJsonInput: false,
+      streaming: true,
+    },
+    kind: "read",
+  }),
 );
 
 export const transfersCommand = Command.make("transfers", {}, () => Effect.void).pipe(
@@ -432,129 +493,3 @@ export const transfersCommand = Command.make("transfers", {}, () => Effect.void)
     transfersWatch,
   ]),
 );
-
-export const transfersCommandSpecs = [
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: true,
-      rawJsonInput: false,
-      streaming: true,
-    },
-    command: "transfers list",
-    input: {
-      flags: [fieldsFlag(), outputFlag(), pageAllFlag(), perPageConfig.flag],
-    },
-    kind: "read",
-    purpose: translate("cli.metadata.transfersList"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: true,
-      fieldSelection: false,
-      rawJsonInput: true,
-      streaming: false,
-    },
-    command: "transfers add",
-    input: {
-      flags: [
-        dryRunFlag(),
-        outputFlag(),
-        callbackUrlConfig.flag,
-        jsonFlag(),
-        saveParentIdConfig.flag,
-        urlConfig.flag,
-      ],
-      json: jsonInputSpecFromSchema(TransfersAddInputSchema),
-    },
-    kind: "write",
-    purpose: translate("cli.metadata.transfersAdd"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: true,
-      fieldSelection: false,
-      rawJsonInput: true,
-      streaming: false,
-    },
-    command: "transfers cancel",
-    input: {
-      flags: [dryRunFlag(), transferIdsConfig.flag, jsonFlag(), outputFlag()],
-      json: jsonInputSpecFromSchema(TransfersCancelInputSchema),
-    },
-    kind: "write",
-    purpose: translate("cli.metadata.transfersCancel"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: true,
-      fieldSelection: false,
-      rawJsonInput: true,
-      streaming: false,
-    },
-    command: "transfers retry",
-    input: {
-      flags: [dryRunFlag(), optionalTransferIdConfig.flag, jsonFlag(), outputFlag()],
-      json: jsonInputSpecFromSchema(TransfersSingleIdInputSchema),
-    },
-    kind: "write",
-    purpose: translate("cli.metadata.transfersRetry"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: true,
-      fieldSelection: false,
-      rawJsonInput: true,
-      streaming: false,
-    },
-    command: "transfers clean",
-    input: {
-      flags: [dryRunFlag(), transferIdsConfig.flag, jsonFlag(), outputFlag()],
-      json: jsonInputSpecFromSchema(TransfersCleanInputSchema),
-    },
-    kind: "write",
-    purpose: translate("cli.metadata.transfersClean"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: true,
-      fieldSelection: false,
-      rawJsonInput: true,
-      streaming: false,
-    },
-    command: "transfers reannounce",
-    input: {
-      flags: [dryRunFlag(), optionalTransferIdConfig.flag, jsonFlag(), outputFlag()],
-      json: jsonInputSpecFromSchema(TransfersSingleIdInputSchema),
-    },
-    kind: "write",
-    purpose: translate("cli.metadata.transfersReannounce"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: true,
-      rawJsonInput: false,
-      streaming: true,
-    },
-    command: "transfers watch",
-    input: {
-      flags: [
-        fieldsFlag(),
-        transferIdConfig.flag,
-        intervalSecondsConfig.flag,
-        outputFlag(),
-        timeoutSecondsConfig.flag,
-      ],
-    },
-    kind: "read",
-    purpose: translate("cli.metadata.transfersWatch"),
-  },
-] satisfies ReadonlyArray<CommandSpec>;

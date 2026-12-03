@@ -10,8 +10,7 @@ import {
   withAuthedSdk,
   writeReadOutput,
 } from "../internal/command.js";
-import { fieldsFlag, outputFlag } from "../internal/command-specs.js";
-import type { CommandSpec } from "../internal/command-specs.js";
+import { withCommandMetadata } from "../internal/command-specs.js";
 import { renderWhoamiTerminal } from "../internal/terminal/whoami-terminal.js";
 
 export const whoamiCommand = Command.make(
@@ -49,10 +48,8 @@ export const whoamiCommand = Command.make(
         },
       });
     }),
-);
-
-export const whoamiCommandSpecs = [
-  {
+).pipe(
+  withCommandMetadata(translate("cli.metadata.whoami"), {
     auth: { required: true },
     capabilities: {
       dryRun: false,
@@ -60,9 +57,6 @@ export const whoamiCommandSpecs = [
       rawJsonInput: false,
       streaming: false,
     },
-    command: "whoami",
-    input: { flags: [fieldsFlag(), outputFlag()] },
     kind: "read",
-    purpose: translate("cli.metadata.whoami"),
-  },
-] satisfies ReadonlyArray<CommandSpec>;
+  }),
+);

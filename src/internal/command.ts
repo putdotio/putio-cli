@@ -3,15 +3,7 @@ import { Flag } from "effect/cli";
 import { Data, Effect, Option, Predicate, Schema, SchemaIssue } from "effect";
 
 import type { ResolvedAuthState } from "./state.js";
-import {
-  booleanFlag,
-  enumFlag,
-  integerFlag,
-  repeatedIntegerFlag,
-  repeatedStringFlag,
-  stringFlag,
-} from "./command-specs.js";
-import type { CommandOption } from "./command-specs.js";
+import { withIntegerValues } from "./command-specs.js";
 import {
   isStructuredOutputMode,
   normalizeOutputMode,
@@ -31,191 +23,22 @@ export const outputOption = Flag.Literals("output", ["json", "text", "ndjson"] a
 );
 
 export const dryRunOption = Flag.Boolean("dry-run").pipe(Flag.withDefault(false));
-export const fieldsOption = Flag.String("fields").pipe(Flag.optional);
+
+export const fieldsOption = Flag.String("fields").pipe(
+  Flag.withDescription(
+    "Comma-separated top-level response fields only. Requires structured output and rejects dots, brackets, path traversal, and query fragments.",
+  ),
+  Flag.optional,
+);
+
 export const jsonOption = Flag.String("json").pipe(Flag.optional);
-export const pageAllOption = Flag.Boolean("page-all").pipe(Flag.withDefault(false));
 
-export const defineBooleanOption = (
-  name: string,
-  options: {
-    readonly defaultValue?: boolean;
-    readonly description?: string;
-  } = {},
-) => {
-  const option =
-    options.defaultValue === undefined
-      ? Flag.Boolean(name)
-      : Flag.Boolean(name).pipe(Flag.withDefault(options.defaultValue));
-
-  return {
-    flag: booleanFlag(name, options),
-    option,
-  };
-};
-
-export function defineIntegerOption(
-  name: string,
-  options: {
-    readonly description?: string;
-    readonly optional: true;
-    readonly required?: boolean;
-  },
-): {
-  readonly flag: CommandOption;
-  readonly option: Flag.Flag<Option.Option<number>>;
-};
-export function defineIntegerOption(
-  name: string,
-  options?: {
-    readonly description?: string;
-    readonly optional?: false;
-    readonly required?: boolean;
-  },
-): {
-  readonly flag: CommandOption;
-  readonly option: Flag.Flag<number>;
-};
-export function defineIntegerOption(
-  name: string,
-  options: {
-    readonly description?: string;
-    readonly optional?: boolean;
-    readonly required?: boolean;
-  } = {},
-) {
-  const flag = integerFlag(name, {
-    description: options.description,
-    required: options.required ?? options.optional !== true,
-  });
-
-  return options.optional === true
-    ? {
-        flag,
-        option: Flag.Int(name).pipe(Flag.optional),
-      }
-    : {
-        flag,
-        option: Flag.Int(name),
-      };
-}
-
-export function defineTextOption(
-  name: string,
-  options: {
-    readonly defaultValue: string;
-    readonly description?: string;
-    readonly optional?: false;
-    readonly required?: boolean;
-  },
-): {
-  readonly flag: CommandOption;
-  readonly option: Flag.Flag<string>;
-};
-export function defineTextOption(
-  name: string,
-  options: {
-    readonly defaultValue?: undefined;
-    readonly description?: string;
-    readonly optional: true;
-    readonly required?: boolean;
-  },
-): {
-  readonly flag: CommandOption;
-  readonly option: Flag.Flag<Option.Option<string>>;
-};
-export function defineTextOption(
-  name: string,
-  options?: {
-    readonly defaultValue?: undefined;
-    readonly description?: string;
-    readonly optional?: false;
-    readonly required?: boolean;
-  },
-): {
-  readonly flag: CommandOption;
-  readonly option: Flag.Flag<string>;
-};
-export function defineTextOption(
-  name: string,
-  options: {
-    readonly defaultValue?: string;
-    readonly description?: string;
-    readonly optional?: boolean;
-    readonly required?: boolean;
-  } = {},
-) {
-  const flag = stringFlag(name, {
-    defaultValue: options.defaultValue,
-    description: options.description,
-    required: options.required ?? (options.defaultValue === undefined && options.optional !== true),
-  });
-
-  if (options.defaultValue !== undefined) {
-    return {
-      flag,
-      option: Flag.String(name).pipe(Flag.withDefault(options.defaultValue)),
-    };
-  }
-
-  return options.optional === true
-    ? {
-        flag,
-        option: Flag.String(name).pipe(Flag.optional),
-      }
-    : {
-        flag,
-        option: Flag.String(name),
-      };
-}
-
-export function defineChoiceOption<const A extends ReadonlyArray<string>>(
-  name: string,
-  choices: A,
-  options: {
-    readonly description?: string;
-    readonly optional: true;
-    readonly required?: boolean;
-  },
-): {
-  readonly flag: CommandOption;
-  readonly option: Flag.Flag<Option.Option<A[number]>>;
-};
-export function defineChoiceOption<const A extends ReadonlyArray<string>>(
-  name: string,
-  choices: A,
-  options?: {
-    readonly description?: string;
-    readonly optional?: false;
-    readonly required?: boolean;
-  },
-): {
-  readonly flag: CommandOption;
-  readonly option: Flag.Flag<A[number]>;
-};
-export function defineChoiceOption<const A extends ReadonlyArray<string>>(
-  name: string,
-  choices: A,
-  options: {
-    readonly description?: string;
-    readonly optional?: boolean;
-    readonly required?: boolean;
-  } = {},
-) {
-  const flag = enumFlag(name, choices, {
-    description: options.description,
-    required: options.required ?? options.optional !== true,
-  });
-
-  return options.optional === true
-    ? {
-        flag,
-        option: Flag.Literals(name, choices).pipe(Flag.optional),
-      }
-    : {
-        flag,
-        option: Flag.Literals(name, choices),
-      };
-}
+export const pageAllOption = Flag.Boolean("page-all").pipe(
+  Flag.withDescription(
+    "Continue cursor-backed reads until the cursor is exhausted. Requires structured output.",
+  ),
+  Flag.withDefault(false),
+);
 
 export const getOption = <A>(option: Option.Option<A>) => Option.getOrUndefined(option);
 
@@ -428,33 +251,12 @@ export const parseRepeatedIntegers = (
   return Option.some(parsed);
 };
 
-const parseRepeatedIntegerOption = (name: string) =>
+export const repeatedIntegerOption = (name: string) =>
   Flag.String(name).pipe(
+    withIntegerValues,
     Flag.atLeast(0),
     Flag.filterMap(parseRepeatedIntegers, () => `Expected \`--${name}\` values to be integers.`),
   );
-
-export const defineRepeatedIntegerOption = (
-  name: string,
-  options: {
-    readonly description?: string;
-    readonly required?: boolean;
-  } = {},
-) => ({
-  flag: repeatedIntegerFlag(name, options),
-  option: parseRepeatedIntegerOption(name),
-});
-
-export const defineRepeatedTextOption = (
-  name: string,
-  options: {
-    readonly description?: string;
-    readonly required?: boolean;
-  } = {},
-) => ({
-  flag: repeatedStringFlag(name, options),
-  option: Flag.String(name).pipe(Flag.atLeast(0)),
-});
 
 const formatSchemaIssue = SchemaIssue.makeFormatterDefault();
 

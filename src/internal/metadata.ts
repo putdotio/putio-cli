@@ -3,11 +3,13 @@ import { Schema } from "effect";
 
 import { translate } from "../i18n/index.js";
 
+import type { Command } from "effect/cli";
+
 import {
   CliOutputContractSchema,
   CommandDescriptorSchema,
-  commandCatalog,
-} from "./cli-contract.js";
+  describeCommandTree,
+} from "./command-specs.js";
 import { CRASH_REPORTING_FLUSH_TIMEOUT_MS } from "./crash-reporting.js";
 import type { CrashReportingDecision } from "./crash-reporting.js";
 import {
@@ -108,7 +110,9 @@ export type CliMetadata = Schema.Schema.Type<typeof CliMetadataSchema>;
 
 const decodeCliMetadata = Schema.decodeUnknownSync(CliMetadataSchema);
 
-const makeAutomationContract = (): Schema.Schema.Type<typeof AutomationContractSchema> => {
+const makeAutomationContract = (
+  commandCatalog: ReadonlyArray<Schema.Schema.Type<typeof CommandDescriptorSchema>>,
+): Schema.Schema.Type<typeof AutomationContractSchema> => {
   const readCommands = commandCatalog.filter((command) => command.kind === "read");
   const writeCommands = commandCatalog.filter((command) => command.kind === "write");
 
@@ -121,19 +125,22 @@ const makeAutomationContract = (): Schema.Schema.Type<typeof AutomationContractS
     schemaIntrospection: true,
     secretRedaction: true,
     structuredErrorMetadata: true,
-    streamingReadCommands: commandCatalog
-      .filter((command) => command.capabilities.streaming)
-      .map((command) => command.command),
+    streamingReadCommands: commandCatalog.flatMap((command) =>
+      command.capabilities.streaming ? [command.command] : [],
+    ),
     supportedOutputModes: ["json", "text", "ndjson"],
     untrustedTextAnnotations: true,
   };
 };
 
 export const describeCli = (
+  root: Command.Command.Any,
   crashReporting: CrashReportingDecision = { enabled: true },
-): CliMetadata =>
-  decodeCliMetadata({
-    automation: makeAutomationContract(),
+): CliMetadata => {
+  const commandCatalog = describeCommandTree(root);
+
+  return decodeCliMetadata({
+    automation: makeAutomationContract(commandCatalog),
     auth: {
       apiBaseUrlEnv: ENV_API_BASE_URL,
       uploadBaseUrlEnv: ENV_UPLOAD_BASE_URL,
@@ -195,3 +202,4 @@ export const describeCli = (
     },
     version: packageJson.version,
   });
+};

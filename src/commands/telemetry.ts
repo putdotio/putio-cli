@@ -3,8 +3,7 @@ import { Effect } from "effect";
 
 import { translate } from "../i18n/index.js";
 import { getOption, outputOption } from "../internal/command.js";
-import { outputFlag } from "../internal/command-specs.js";
-import type { CommandSpec } from "../internal/command-specs.js";
+import { withCommandMetadata } from "../internal/command-specs.js";
 import { writeOutput } from "../internal/output-service.js";
 import { getTelemetryStatus, setTelemetryEnabled } from "../internal/state.js";
 
@@ -25,62 +24,53 @@ const telemetryStatus = Command.make("status", { output: outputOption }, ({ outp
   Effect.flatMap(getTelemetryStatus(), (status) =>
     writeOutput(status, getOption(output), renderTelemetryStatus),
   ),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.telemetryStatus"), {
+    auth: { required: false },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: false,
+      rawJsonInput: false,
+      streaming: false,
+    },
+    kind: "utility",
+  }),
 );
 
 const telemetryDisable = Command.make("disable", { output: outputOption }, ({ output }) =>
   Effect.flatMap(setTelemetryEnabled(false), (status) =>
     writeOutput(status, getOption(output), renderTelemetryStatus),
   ),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.telemetryDisable"), {
+    auth: { required: false },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: false,
+      rawJsonInput: false,
+      streaming: false,
+    },
+    kind: "utility",
+  }),
 );
 
 const telemetryEnable = Command.make("enable", { output: outputOption }, ({ output }) =>
   Effect.flatMap(setTelemetryEnabled(true), (status) =>
     writeOutput(status, getOption(output), renderTelemetryStatus),
   ),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.telemetryEnable"), {
+    auth: { required: false },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: false,
+      rawJsonInput: false,
+      streaming: false,
+    },
+    kind: "utility",
+  }),
 );
 
 export const telemetryCommand = Command.make("telemetry", {}, () => Effect.void).pipe(
   Command.withSubcommands([telemetryStatus, telemetryDisable, telemetryEnable]),
 );
-
-export const telemetryCommandSpecs = [
-  {
-    auth: { required: false },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: false,
-      rawJsonInput: false,
-      streaming: false,
-    },
-    command: "telemetry status",
-    input: { flags: [outputFlag()] },
-    kind: "utility",
-    purpose: translate("cli.metadata.telemetryStatus"),
-  },
-  {
-    auth: { required: false },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: false,
-      rawJsonInput: false,
-      streaming: false,
-    },
-    command: "telemetry disable",
-    input: { flags: [outputFlag()] },
-    kind: "utility",
-    purpose: translate("cli.metadata.telemetryDisable"),
-  },
-  {
-    auth: { required: false },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: false,
-      rawJsonInput: false,
-      streaming: false,
-    },
-    command: "telemetry enable",
-    input: { flags: [outputFlag()] },
-    kind: "utility",
-    purpose: translate("cli.metadata.telemetryEnable"),
-  },
-] satisfies ReadonlyArray<CommandSpec>;

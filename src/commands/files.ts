@@ -1,14 +1,9 @@
-import { Argument, Command } from "effect/cli";
+import { Argument, Command, Flag } from "effect/cli";
 import { Effect, Option, Schema } from "effect";
 
 import {
   decodeIntegerArgument,
-  defineBooleanOption,
-  defineChoiceOption,
-  defineIntegerOption,
-  defineRepeatedIntegerOption,
-  defineRepeatedTextOption,
-  defineTextOption,
+  repeatedIntegerOption,
   dryRunOption,
   fieldsOption,
   getOption,
@@ -32,29 +27,21 @@ import {
   writeReadPages,
   NonBlankStringSchema,
 } from "../internal/command.js";
-import {
-  dryRunFlag,
-  fieldsFlag,
-  integerArgument,
-  jsonFlag,
-  jsonInputSpecFromSchema,
-  outputFlag,
-  pageAllFlag,
-} from "../internal/command-specs.js";
-import type { CommandSpec } from "../internal/command-specs.js";
+import { jsonInputSpecFromSchema, withCommandMetadata } from "../internal/command-specs.js";
+import type { CommandMetadata } from "../internal/command-specs.js";
 import { translate } from "../i18n/index.js";
 import { inspectLocalUpload, openLocalUploadBlob } from "../internal/local-upload.js";
 import { withTerminalLoader } from "../internal/loader-service.js";
 import { writeOutput } from "../internal/output-service.js";
 import { renderFilesTerminal } from "../internal/terminal/files-terminal.js";
 
-const parentIdConfig = defineIntegerOption("parent-id", { optional: true });
-const perPageConfig = defineIntegerOption("per-page", { optional: true });
-const queryConfig = defineTextOption("query");
-const fileIdsConfig = defineRepeatedIntegerOption("id");
-const contentTypeConfig = defineTextOption("content-type", { optional: true });
-const hiddenConfig = defineBooleanOption("hidden", { defaultValue: false });
-const skipTrashConfig = defineBooleanOption("skip-trash", { defaultValue: false });
+const parentIdOption = Flag.Int("parent-id").pipe(Flag.optional);
+const perPageOption = Flag.Int("per-page").pipe(Flag.optional);
+const queryOption = Flag.String("query");
+const fileIdsOption = repeatedIntegerOption("id");
+const contentTypeOption = Flag.String("content-type").pipe(Flag.optional);
+const hiddenOption = Flag.Boolean("hidden").pipe(Flag.withDefault(false));
+const skipTrashOption = Flag.Boolean("skip-trash").pipe(Flag.withDefault(false));
 
 const fileTypeChoices = [
   "FOLDER",
@@ -68,7 +55,7 @@ const fileTypeChoices = [
   "SWF",
 ] as const;
 
-const fileTypeConfig = defineChoiceOption("file-type", fileTypeChoices, { optional: true });
+const fileTypeOption = Flag.Literals("file-type", fileTypeChoices).pipe(Flag.optional);
 
 const fileSortChoices = [
   "NAME_ASC",
@@ -85,33 +72,20 @@ const fileSortChoices = [
   "WATCH_DESC",
 ] as const;
 
-const sortByConfig = defineChoiceOption("sort-by", fileSortChoices, { optional: true });
-const optionalFileIdConfig = defineIntegerOption("id", { optional: true });
-const optionalFileNameConfig = defineTextOption("name", { optional: true });
-const uploadPathConfig = defineTextOption("path", { optional: true });
-const uploadFileNameConfig = defineTextOption("file-name", { optional: true });
+const sortByOption = Flag.Literals("sort-by", fileSortChoices).pipe(Flag.optional);
+const optionalFileIdOption = Flag.Int("id").pipe(Flag.optional);
+const optionalFileNameOption = Flag.String("name").pipe(Flag.optional);
+const uploadPathOption = Flag.String("path").pipe(Flag.optional);
+const uploadFileNameOption = Flag.String("file-name").pipe(Flag.optional);
 
-const hlsOriginalConfig = defineBooleanOption("original", {
-  defaultValue: false,
-  description: "Serve the original file instead of the MP4 conversion.",
-});
+const hlsOriginalOption = Flag.Boolean("original").pipe(
+  Flag.withDescription("Serve the original file instead of the MP4 conversion."),
+  Flag.withDefault(false),
+);
 
-const hlsMaxSubtitleCountConfig = defineIntegerOption("max-subtitle-count", { optional: true });
-const hlsSubtitleLanguageConfig = defineRepeatedTextOption("subtitle-language");
+const hlsMaxSubtitleCountOption = Flag.Int("max-subtitle-count").pipe(Flag.optional);
+const hlsSubtitleLanguageOption = Flag.String("subtitle-language").pipe(Flag.atLeast(0));
 
-const parentIdOption = parentIdConfig.option;
-const perPageOption = perPageConfig.option;
-const queryOption = queryConfig.option;
-const fileIdsOption = fileIdsConfig.option;
-const contentTypeOption = contentTypeConfig.option;
-const hiddenOption = hiddenConfig.option;
-const skipTrashOption = skipTrashConfig.option;
-const fileTypeOption = fileTypeConfig.option;
-const sortByOption = sortByConfig.option;
-const optionalFileIdOption = optionalFileIdConfig.option;
-const optionalFileNameOption = optionalFileNameConfig.option;
-const uploadPathOption = uploadPathConfig.option;
-const uploadFileNameOption = uploadFileNameConfig.option;
 const hlsFileIdArgument = Argument.Int("file-id");
 const startFromFileIdArgument = Argument.Int("file-id");
 const optionalStartFromFileIdArgument = startFromFileIdArgument.pipe(Argument.optional);
@@ -285,6 +259,17 @@ const filesList = Command.make(
         }),
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.filesList"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: true,
+      rawJsonInput: false,
+      streaming: true,
+    },
+    kind: "read",
+  }),
 );
 
 const filesMkdir = Command.make(
@@ -323,6 +308,20 @@ const filesMkdir = Command.make(
 
       yield* writeOutput(result, getOption(output), renderFileCreatedTerminal);
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.filesMkdir"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: true,
+      fieldSelection: false,
+      rawJsonInput: true,
+      streaming: false,
+    },
+    json: jsonInputSpecFromSchema(FilesMkdirInputSchema, [
+      "`name` rejects control characters and path traversal segments like `../` or `%2e`.",
+    ]),
+    kind: "write",
+  }),
 );
 
 const filesUpload = Command.make(
@@ -402,6 +401,21 @@ const filesUpload = Command.make(
 
       yield* writeOutput(result, getOption(output), renderFileUploadedTerminal);
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.filesUpload"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: true,
+      fieldSelection: false,
+      rawJsonInput: true,
+      streaming: false,
+    },
+    json: jsonInputSpecFromSchema(FilesUploadInputSchema, [
+      "`path` must resolve to a readable regular file.",
+      "`file_name` rejects control characters and path traversal segments like `../` or `%2e`.",
+    ]),
+    kind: "write",
+  }),
 );
 
 const filesRename = Command.make(
@@ -444,6 +458,20 @@ const filesRename = Command.make(
         renderFileRenamedTerminal,
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.filesRename"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: true,
+      fieldSelection: false,
+      rawJsonInput: true,
+      streaming: false,
+    },
+    json: jsonInputSpecFromSchema(FilesRenameInputSchema, [
+      "`name` rejects control characters and path traversal segments like `../` or `%2e`.",
+    ]),
+    kind: "write",
+  }),
 );
 
 const filesDelete = Command.make(
@@ -493,6 +521,18 @@ const filesDelete = Command.make(
         renderFilesDeletedTerminal,
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.filesDelete"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: true,
+      fieldSelection: false,
+      rawJsonInput: true,
+      streaming: false,
+    },
+    json: jsonInputSpecFromSchema(FilesDeleteInputSchema),
+    kind: "write",
+  }),
 );
 
 const filesMove = Command.make(
@@ -543,9 +583,21 @@ const filesMove = Command.make(
         renderFilesMovedTerminal,
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.filesMove"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: true,
+      fieldSelection: false,
+      rawJsonInput: true,
+      streaming: false,
+    },
+    json: jsonInputSpecFromSchema(FilesMoveInputSchema),
+    kind: "write",
+  }),
 );
 
-const filesSearchCommand = Command.make(
+const searchCommandBase = Command.make(
   "search",
   {
     fields: fieldsOption,
@@ -593,6 +645,21 @@ const filesSearchCommand = Command.make(
     }),
 );
 
+const searchMetadata = {
+  auth: { required: true },
+  capabilities: {
+    dryRun: false,
+    fieldSelection: true,
+    rawJsonInput: false,
+    streaming: true,
+  },
+  kind: "read",
+} satisfies CommandMetadata;
+
+const filesSearch = searchCommandBase.pipe(
+  withCommandMetadata(translate("cli.metadata.filesSearch"), searchMetadata),
+);
+
 const filesStartFromGet = Command.make(
   "get",
   {
@@ -637,6 +704,17 @@ const filesStartFromGet = Command.make(
         value: result,
       });
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.filesStartFromGet"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: true,
+      rawJsonInput: false,
+      streaming: false,
+    },
+    kind: "read",
+  }),
 );
 
 const filesStartFromSet = Command.make(
@@ -687,6 +765,18 @@ const filesStartFromSet = Command.make(
           }),
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.filesStartFromSet"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: true,
+      fieldSelection: false,
+      rawJsonInput: true,
+      streaming: false,
+    },
+    json: jsonInputSpecFromSchema(FilesStartFromSetInputSchema),
+    kind: "write",
+  }),
 );
 
 const filesStartFromReset = Command.make(
@@ -727,6 +817,18 @@ const filesStartFromReset = Command.make(
         () => translate("cli.files.terminal.startFromReset", { fileId: input.file_id }),
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.filesStartFromReset"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: true,
+      fieldSelection: false,
+      rawJsonInput: true,
+      streaming: false,
+    },
+    json: jsonInputSpecFromSchema(FilesStartFromResetInputSchema),
+    kind: "write",
+  }),
 );
 
 const filesHlsManifest = Command.make(
@@ -734,10 +836,10 @@ const filesHlsManifest = Command.make(
   {
     fields: fieldsOption,
     fileId: hlsFileIdArgument,
-    maxSubtitleCount: hlsMaxSubtitleCountConfig.option,
-    original: hlsOriginalConfig.option,
+    maxSubtitleCount: hlsMaxSubtitleCountOption,
+    original: hlsOriginalOption,
     output: outputOption,
-    subtitleLanguages: hlsSubtitleLanguageConfig.option,
+    subtitleLanguages: hlsSubtitleLanguageOption,
   },
   ({ fields, fileId, maxSubtitleCount, original, output, subtitleLanguages }) =>
     Effect.gen(function* () {
@@ -786,18 +888,31 @@ const filesHlsManifest = Command.make(
         value: result,
       });
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.filesHlsManifest"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: true,
+      rawJsonInput: false,
+      streaming: false,
+    },
+    kind: "read",
+  }),
 );
 
 const filesStartFrom = Command.make("start-from", {}, () => Effect.void).pipe(
   Command.withSubcommands([filesStartFromGet, filesStartFromSet, filesStartFromReset]),
 );
 
-export const searchCommand = filesSearchCommand;
+export const searchCommand = searchCommandBase.pipe(
+  withCommandMetadata(translate("cli.metadata.search"), searchMetadata),
+);
 
 export const filesCommand = Command.make("files", {}, () => Effect.void).pipe(
   Command.withSubcommands([
     filesList,
-    filesSearchCommand,
+    filesSearch,
     filesMkdir,
     filesUpload,
     filesRename,
@@ -807,242 +922,3 @@ export const filesCommand = Command.make("files", {}, () => Effect.void).pipe(
     filesStartFrom,
   ]),
 );
-
-export const filesCommandSpecs = [
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: true,
-      rawJsonInput: false,
-      streaming: false,
-    },
-    command: "files hls-manifest",
-    input: {
-      arguments: [integerArgument("file-id")],
-      flags: [
-        fieldsFlag(),
-        outputFlag(),
-        hlsOriginalConfig.flag,
-        hlsMaxSubtitleCountConfig.flag,
-        hlsSubtitleLanguageConfig.flag,
-      ],
-    },
-    kind: "read",
-    purpose: translate("cli.metadata.filesHlsManifest"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: true,
-      rawJsonInput: false,
-      streaming: false,
-    },
-    command: "files start-from get",
-    input: {
-      arguments: [integerArgument("file-id")],
-      flags: [fieldsFlag(), outputFlag()],
-    },
-    kind: "read",
-    purpose: translate("cli.metadata.filesStartFromGet"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: true,
-      fieldSelection: false,
-      rawJsonInput: true,
-      streaming: false,
-    },
-    command: "files start-from set",
-    input: {
-      arguments: [
-        integerArgument("file-id", { required: false }),
-        integerArgument("seconds", { required: false }),
-      ],
-      flags: [dryRunFlag(), jsonFlag(), outputFlag()],
-      json: jsonInputSpecFromSchema(FilesStartFromSetInputSchema),
-    },
-    kind: "write",
-    purpose: translate("cli.metadata.filesStartFromSet"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: true,
-      fieldSelection: false,
-      rawJsonInput: true,
-      streaming: false,
-    },
-    command: "files start-from reset",
-    input: {
-      arguments: [integerArgument("file-id", { required: false })],
-      flags: [dryRunFlag(), jsonFlag(), outputFlag()],
-      json: jsonInputSpecFromSchema(FilesStartFromResetInputSchema),
-    },
-    kind: "write",
-    purpose: translate("cli.metadata.filesStartFromReset"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: true,
-      rawJsonInput: false,
-      streaming: true,
-    },
-    command: "files list",
-    input: {
-      flags: [
-        fieldsFlag(),
-        outputFlag(),
-        pageAllFlag(),
-        parentIdConfig.flag,
-        perPageConfig.flag,
-        contentTypeConfig.flag,
-        hiddenConfig.flag,
-        fileTypeConfig.flag,
-        sortByConfig.flag,
-      ],
-    },
-    kind: "read",
-    purpose: translate("cli.metadata.filesList"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: true,
-      rawJsonInput: false,
-      streaming: true,
-    },
-    command: "files search",
-    input: {
-      flags: [fieldsFlag(), outputFlag(), pageAllFlag(), perPageConfig.flag, queryConfig.flag],
-    },
-    kind: "read",
-    purpose: translate("cli.metadata.filesSearch"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: true,
-      fieldSelection: false,
-      rawJsonInput: true,
-      streaming: false,
-    },
-    command: "files mkdir",
-    input: {
-      flags: [
-        dryRunFlag(),
-        jsonFlag(),
-        outputFlag(),
-        parentIdConfig.flag,
-        optionalFileNameConfig.flag,
-      ],
-      json: jsonInputSpecFromSchema(FilesMkdirInputSchema, [
-        "`name` rejects control characters and path traversal segments like `../` or `%2e`.",
-      ]),
-    },
-    kind: "write",
-    purpose: translate("cli.metadata.filesMkdir"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: true,
-      fieldSelection: false,
-      rawJsonInput: true,
-      streaming: false,
-    },
-    command: "files upload",
-    input: {
-      flags: [
-        dryRunFlag(),
-        uploadFileNameConfig.flag,
-        jsonFlag(),
-        outputFlag(),
-        parentIdConfig.flag,
-        uploadPathConfig.flag,
-      ],
-      json: jsonInputSpecFromSchema(FilesUploadInputSchema, [
-        "`path` must resolve to a readable regular file.",
-        "`file_name` rejects control characters and path traversal segments like `../` or `%2e`.",
-      ]),
-    },
-    kind: "write",
-    purpose: translate("cli.metadata.filesUpload"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: true,
-      fieldSelection: false,
-      rawJsonInput: true,
-      streaming: false,
-    },
-    command: "files rename",
-    input: {
-      flags: [
-        dryRunFlag(),
-        optionalFileIdConfig.flag,
-        jsonFlag(),
-        optionalFileNameConfig.flag,
-        outputFlag(),
-      ],
-      json: jsonInputSpecFromSchema(FilesRenameInputSchema, [
-        "`name` rejects control characters and path traversal segments like `../` or `%2e`.",
-      ]),
-    },
-    kind: "write",
-    purpose: translate("cli.metadata.filesRename"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: true,
-      fieldSelection: false,
-      rawJsonInput: true,
-      streaming: false,
-    },
-    command: "files move",
-    input: {
-      flags: [dryRunFlag(), fileIdsConfig.flag, jsonFlag(), outputFlag(), parentIdConfig.flag],
-      json: jsonInputSpecFromSchema(FilesMoveInputSchema),
-    },
-    kind: "write",
-    purpose: translate("cli.metadata.filesMove"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: true,
-      fieldSelection: false,
-      rawJsonInput: true,
-      streaming: false,
-    },
-    command: "files delete",
-    input: {
-      flags: [dryRunFlag(), fileIdsConfig.flag, jsonFlag(), outputFlag(), skipTrashConfig.flag],
-      json: jsonInputSpecFromSchema(FilesDeleteInputSchema),
-    },
-    kind: "write",
-    purpose: translate("cli.metadata.filesDelete"),
-  },
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: true,
-      rawJsonInput: false,
-      streaming: true,
-    },
-    command: "search",
-    input: {
-      flags: [fieldsFlag(), outputFlag(), pageAllFlag(), perPageConfig.flag, queryConfig.flag],
-    },
-    kind: "read",
-    purpose: translate("cli.metadata.search"),
-  },
-] satisfies ReadonlyArray<CommandSpec>;

@@ -1,10 +1,8 @@
-import { Command } from "effect/cli";
+import { Command, Flag } from "effect/cli";
 import { Console, Effect, Option, Schema } from "effect";
 
 import { translate } from "../i18n/index.js";
 import {
-  defineBooleanOption,
-  defineTextOption,
   dryRunOption,
   getOption,
   jsonOption,
@@ -17,8 +15,8 @@ import {
   checkCommandInput,
   NonBlankStringSchema,
 } from "../internal/command.js";
-import { dryRunFlag, jsonFlag, outputFlag } from "../internal/command-specs.js";
-import type { JsonInputSpec, CommandSpec } from "../internal/command-specs.js";
+import { withCommandMetadata } from "../internal/command-specs.js";
+import type { JsonInputSpec } from "../internal/command-specs.js";
 import { withTerminalLoader } from "../internal/loader-service.js";
 import {
   redactSensitiveStructuredValues,
@@ -47,24 +45,20 @@ const SdkCallInputSchema = Schema.Struct({
 
 type SdkCallInput = Schema.Schema.Type<typeof SdkCallInputSchema>;
 
-const argsConfig = defineTextOption("args", {
-  defaultValue: "[]",
-  description: "JSON array of positional arguments passed to the SDK function.",
-});
+const argsOption = Flag.String("args").pipe(
+  Flag.withDescription("JSON array of positional arguments passed to the SDK function."),
+  Flag.withDefault("[]"),
+);
 
-const executeConfig = defineBooleanOption("execute", {
-  defaultValue: false,
-  description: "Explicitly execute the selected SDK operation.",
-});
+const executeOption = Flag.Boolean("execute").pipe(
+  Flag.withDescription("Explicitly execute the selected SDK operation."),
+  Flag.withDefault(false),
+);
 
-const operationConfig = defineTextOption("operation", {
-  description: "Dot-separated SDK function path, for example files.get.",
-  optional: true,
-});
-
-const argsOption = argsConfig.option;
-const executeOption = executeConfig.option;
-const operationOption = operationConfig.option;
+const operationOption = Flag.String("operation").pipe(
+  Flag.withDescription("Dot-separated SDK function path, for example files.get."),
+  Flag.optional,
+);
 
 const decodeJsonText = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 const decodeJsonArray = Schema.decodeUnknownOption(Schema.Array(Schema.Json));
@@ -119,8 +113,40 @@ const renderSdkCatalogTerminal = (catalog: ReturnType<typeof listSdkOperations>)
   ].join("\n");
 };
 
+const sdkCallJsonInputSpec = {
+  kind: "object",
+  properties: [
+    {
+      name: "args",
+      required: false,
+      schema: { kind: "array", items: { kind: "json" } },
+    },
+    {
+      name: "operation",
+      required: true,
+      schema: { kind: "string" },
+    },
+  ],
+  rules: [
+    "`operation` must be an own, JSON-callable SDK function path returned by `sdk list`.",
+    "`args` must match the operation's positional input schema; a mismatch fails before any request.",
+    "Exactly one of `--dry-run` or `--execute` is required.",
+  ],
+} satisfies JsonInputSpec;
+
 const sdkList = Command.make("list", { output: outputOption }, ({ output }) =>
   writeOutput(listSdkOperations(sdk), getOption(output), renderSdkCatalogTerminal),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.sdkList"), {
+    auth: { required: false },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: false,
+      rawJsonInput: false,
+      streaming: false,
+    },
+    kind: "utility",
+  }),
 );
 
 const sdkCall = Command.make(
@@ -206,48 +232,8 @@ const sdkCall = Command.make(
         (value) => `${value.operation}\n${renderJson(value.result)}`,
       );
     }),
-);
-
-export const sdkCommand = Command.make("sdk", {}, () =>
-  Console.log(translate("cli.sdk.chooseSubcommand")),
-).pipe(Command.withSubcommands([sdkList, sdkCall]));
-
-const sdkCallJsonInputSpec = {
-  kind: "object",
-  properties: [
-    {
-      name: "args",
-      required: false,
-      schema: { kind: "array", items: { kind: "json" } },
-    },
-    {
-      name: "operation",
-      required: true,
-      schema: { kind: "string" },
-    },
-  ],
-  rules: [
-    "`operation` must be an own, JSON-callable SDK function path returned by `sdk list`.",
-    "`args` must match the operation's positional input schema; a mismatch fails before any request.",
-    "Exactly one of `--dry-run` or `--execute` is required.",
-  ],
-} satisfies JsonInputSpec;
-
-export const sdkCommandSpecs = [
-  {
-    auth: { required: false },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: false,
-      rawJsonInput: false,
-      streaming: false,
-    },
-    command: "sdk list",
-    input: { flags: [outputFlag()] },
-    kind: "utility",
-    purpose: translate("cli.metadata.sdkList"),
-  },
-  {
+).pipe(
+  withCommandMetadata(translate("cli.metadata.sdkCall"), {
     auth: { required: true },
     capabilities: {
       dryRun: true,
@@ -255,19 +241,11 @@ export const sdkCommandSpecs = [
       rawJsonInput: true,
       streaming: false,
     },
-    command: "sdk call",
-    input: {
-      flags: [
-        argsConfig.flag,
-        dryRunFlag(),
-        executeConfig.flag,
-        jsonFlag(),
-        operationConfig.flag,
-        outputFlag(),
-      ],
-      json: sdkCallJsonInputSpec,
-    },
+    json: sdkCallJsonInputSpec,
     kind: "write",
-    purpose: translate("cli.metadata.sdkCall"),
-  },
-] satisfies ReadonlyArray<CommandSpec>;
+  }),
+);
+
+export const sdkCommand = Command.make("sdk", {}, () =>
+  Console.log(translate("cli.sdk.chooseSubcommand")),
+).pipe(Command.withSubcommands([sdkList, sdkCall]));
