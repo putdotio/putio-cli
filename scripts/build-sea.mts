@@ -185,21 +185,12 @@ const resolveOfficialNodeRuntime = async () => {
 
   mkdirSync(runtimeDir, { recursive: true });
 
-  if (platform === "win32") {
-    run(
-      process.env.SYSTEMROOT
-        ? join(process.env.SYSTEMROOT, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-        : "powershell.exe",
-      [
-        "-NoLogo",
-        "-NoProfile",
-        "-Command",
-        `Expand-Archive -LiteralPath '${archivePath.replaceAll("'", "''")}' -DestinationPath '${runtimeDir.replaceAll("'", "''")}' -Force`,
-      ],
-    );
-  } else {
-    run("tar", ["-xf", archivePath, "-C", runtimeDir]);
-  }
+  run(
+    platform === "win32" && process.env.SYSTEMROOT
+      ? join(process.env.SYSTEMROOT, "System32", "tar.exe")
+      : "tar",
+    ["-xf", archivePath, "-C", runtimeDir],
+  );
 
   await unlink(archivePath);
 
