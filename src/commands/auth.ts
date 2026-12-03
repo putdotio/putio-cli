@@ -1,4 +1,4 @@
-import { Argument, Command, Prompt } from "effect/cli";
+import { Argument, Command, Flag, Prompt } from "effect/cli";
 import { isPutioRateLimitError } from "@putdotio/sdk";
 import {
   Cause,
@@ -23,9 +23,6 @@ import {
 } from "../internal/auth-flow.js";
 import { AUTH_PROFILE_NAME_DESCRIPTION } from "../internal/auth-profile.js";
 import {
-  defineBooleanOption,
-  defineIntegerOption,
-  defineTextOption,
   dryRunOption,
   getOption,
   jsonOption,
@@ -38,14 +35,7 @@ import {
   CliCommandInputError,
   NonBlankStringSchema,
 } from "../internal/command.js";
-import {
-  dryRunFlag,
-  jsonFlag,
-  jsonInputSpecFromSchema,
-  outputFlag,
-  stringArgument,
-} from "../internal/command-specs.js";
-import type { CommandSpec } from "../internal/command-specs.js";
+import { jsonInputSpecFromSchema, withCommandMetadata } from "../internal/command-specs.js";
 import { resolveCliRuntimeConfig } from "../internal/config.js";
 import { withTerminalLoader } from "../internal/loader-service.js";
 import { normalizeOutputMode, writeOutput } from "../internal/output-service.js";
@@ -67,38 +57,33 @@ import {
   renderAuthLoginTerminal,
 } from "../internal/terminal/auth-terminal.js";
 
-const openConfig = defineBooleanOption("open", { defaultValue: false });
-const timeoutSecondsConfig = defineIntegerOption("timeout-seconds", { optional: true });
-const previewCodeConfig = defineTextOption("code", { defaultValue: "PUTIO1" });
+const openOption = Flag.Boolean("open").pipe(Flag.withDefault(false));
+const timeoutSecondsOption = Flag.Int("timeout-seconds").pipe(Flag.optional);
+const previewCodeOption = Flag.String("code").pipe(Flag.withDefault("PUTIO1"));
 
-const tokenConfig = defineBooleanOption("token", {
-  defaultValue: false,
-  description: "Prompt for an existing put.io token without echoing it, then save it.",
-});
+const tokenOption = Flag.Boolean("token").pipe(
+  Flag.withDescription("Prompt for an existing put.io token without echoing it, then save it."),
+  Flag.withDefault(false),
+);
 
-const tokenStdinConfig = defineBooleanOption("token-stdin", {
-  defaultValue: false,
-  description: "Read an existing put.io token from standard input, then save it.",
-});
+const tokenStdinOption = Flag.Boolean("token-stdin").pipe(
+  Flag.withDescription("Read an existing put.io token from standard input, then save it."),
+  Flag.withDefault(false),
+);
 
-const profileConfig = defineTextOption("profile", {
-  description: AUTH_PROFILE_NAME_DESCRIPTION,
-  optional: true,
-});
+const profileOption = Flag.String("profile").pipe(
+  Flag.withDescription(AUTH_PROFILE_NAME_DESCRIPTION),
+  Flag.optional,
+);
 
-const openOption = openConfig.option;
-const timeoutSecondsOption = timeoutSecondsConfig.option;
-const previewCodeOption = previewCodeConfig.option;
-const profileOption = profileConfig.option;
-const tokenOption = tokenConfig.option;
-const tokenStdinOption = tokenStdinConfig.option;
-const profileArgument = Argument.String("profile");
-const approveCodeArgument = Argument.String("code").pipe(Argument.optional);
+const profileArgument = Argument.String("profile").pipe(
+  Argument.withDescription(AUTH_PROFILE_NAME_DESCRIPTION),
+);
 
-const profileCommandArgument = stringArgument("profile", {
-  description: AUTH_PROFILE_NAME_DESCRIPTION,
-  required: true,
-});
+const approveCodeArgument = Argument.String("code").pipe(
+  Argument.withDescription("Short code displayed by the device requesting authorization."),
+  Argument.optional,
+);
 
 const AuthApproveInputSchema = Schema.Struct({
   code: NonBlankStringSchema,
@@ -291,6 +276,17 @@ const authStatus = Command.make(
 
       yield* writeOutput(status, getOption(output), renderAuthStatus);
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.authStatus"), {
+    auth: { required: false },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: false,
+      rawJsonInput: false,
+      streaming: false,
+    },
+    kind: "auth",
+  }),
 );
 
 const authLogin = Command.make(
@@ -418,6 +414,17 @@ const authLogin = Command.make(
         (value) => renderAuthLoginSuccessTerminal(value),
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.authLogin"), {
+    auth: { required: false },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: false,
+      rawJsonInput: false,
+      streaming: false,
+    },
+    kind: "auth",
+  }),
 );
 
 const authLogout = Command.make(
@@ -446,6 +453,17 @@ const authLogout = Command.make(
               : translate("cli.auth.logout.notFound", { configPath: value.configPath }),
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.authLogout"), {
+    auth: { required: false },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: false,
+      rawJsonInput: false,
+      streaming: false,
+    },
+    kind: "auth",
+  }),
 );
 
 const authPreview = Command.make(
@@ -469,6 +487,17 @@ const authPreview = Command.make(
         renderAuthLoginTerminal,
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.authPreview"), {
+    auth: { required: false },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: false,
+      rawJsonInput: false,
+      streaming: false,
+    },
+    kind: "auth",
+  }),
 );
 
 const authApprove = Command.make(
@@ -507,6 +536,18 @@ const authApprove = Command.make(
         translate("cli.auth.approve.approved", { id: value.id, name: value.name }),
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.authApprove"), {
+    auth: { required: true },
+    capabilities: {
+      dryRun: true,
+      fieldSelection: false,
+      rawJsonInput: true,
+      streaming: false,
+    },
+    json: jsonInputSpecFromSchema(AuthApproveInputSchema),
+    kind: "write",
+  }),
 );
 
 const authProfilesList = Command.make("list", { output: outputOption }, ({ output }) =>
@@ -529,6 +570,17 @@ const authProfilesList = Command.make("list", { output: outputOption }, ({ outpu
             .join("\n"),
     );
   }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.authProfilesList"), {
+    auth: { required: false },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: false,
+      rawJsonInput: false,
+      streaming: false,
+    },
+    kind: "auth",
+  }),
 );
 
 const authProfilesUse = Command.make(
@@ -542,6 +594,17 @@ const authProfilesUse = Command.make(
         translate("cli.auth.profiles.used", { profile: value.profile }),
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.authProfilesUse"), {
+    auth: { required: false },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: false,
+      rawJsonInput: false,
+      streaming: false,
+    },
+    kind: "auth",
+  }),
 );
 
 const authProfilesRemove = Command.make(
@@ -557,6 +620,17 @@ const authProfilesRemove = Command.make(
           : translate("cli.auth.profiles.notFound", { profile: value.profile }),
       );
     }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.authProfilesRemove"), {
+    auth: { required: false },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: false,
+      rawJsonInput: false,
+      streaming: false,
+    },
+    kind: "auth",
+  }),
 );
 
 const authProfiles = Command.make("profiles", {}, () => Effect.void).pipe(
@@ -575,130 +649,3 @@ export const authCommand = Command.make("auth", {}, () =>
     authProfiles,
   ]),
 );
-
-export const authCommandSpecs = [
-  {
-    auth: { required: true },
-    capabilities: {
-      dryRun: true,
-      fieldSelection: false,
-      rawJsonInput: true,
-      streaming: false,
-    },
-    command: "auth approve",
-    input: {
-      arguments: [
-        stringArgument("code", {
-          description: "Short code displayed by the device requesting authorization.",
-          required: false,
-        }),
-      ],
-      flags: [dryRunFlag(), jsonFlag(), outputFlag()],
-      json: jsonInputSpecFromSchema(AuthApproveInputSchema),
-    },
-    kind: "write",
-    purpose: translate("cli.metadata.authApprove"),
-  },
-  {
-    auth: { required: false },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: false,
-      rawJsonInput: false,
-      streaming: false,
-    },
-    command: "auth login",
-    input: {
-      flags: [
-        openConfig.flag,
-        outputFlag(),
-        profileConfig.flag,
-        timeoutSecondsConfig.flag,
-        tokenConfig.flag,
-        tokenStdinConfig.flag,
-      ],
-    },
-    kind: "auth",
-    purpose: translate("cli.metadata.authLogin"),
-  },
-  {
-    auth: { required: false },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: false,
-      rawJsonInput: false,
-      streaming: false,
-    },
-    command: "auth status",
-    input: { flags: [outputFlag(), profileConfig.flag] },
-    kind: "auth",
-    purpose: translate("cli.metadata.authStatus"),
-  },
-  {
-    auth: { required: false },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: false,
-      rawJsonInput: false,
-      streaming: false,
-    },
-    command: "auth logout",
-    input: { flags: [outputFlag(), profileConfig.flag] },
-    kind: "auth",
-    purpose: translate("cli.metadata.authLogout"),
-  },
-  {
-    auth: { required: false },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: false,
-      rawJsonInput: false,
-      streaming: false,
-    },
-    command: "auth preview",
-    input: {
-      flags: [previewCodeConfig.flag, openConfig.flag, outputFlag()],
-    },
-    kind: "auth",
-    purpose: translate("cli.metadata.authPreview"),
-  },
-  {
-    auth: { required: false },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: false,
-      rawJsonInput: false,
-      streaming: false,
-    },
-    command: "auth profiles list",
-    input: { flags: [outputFlag()] },
-    kind: "auth",
-    purpose: translate("cli.metadata.authProfilesList"),
-  },
-  {
-    auth: { required: false },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: false,
-      rawJsonInput: false,
-      streaming: false,
-    },
-    command: "auth profiles use",
-    input: { arguments: [profileCommandArgument], flags: [outputFlag()] },
-    kind: "auth",
-    purpose: translate("cli.metadata.authProfilesUse"),
-  },
-  {
-    auth: { required: false },
-    capabilities: {
-      dryRun: false,
-      fieldSelection: false,
-      rawJsonInput: false,
-      streaming: false,
-    },
-    command: "auth profiles remove",
-    input: { arguments: [profileCommandArgument], flags: [outputFlag()] },
-    kind: "auth",
-    purpose: translate("cli.metadata.authProfilesRemove"),
-  },
-] satisfies ReadonlyArray<CommandSpec>;

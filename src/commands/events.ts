@@ -1,9 +1,7 @@
-import { Command } from "effect/cli";
+import { Command, Flag } from "effect/cli";
 import { Effect, Option } from "effect";
 
 import {
-  defineChoiceOption,
-  defineIntegerOption,
   fieldsOption,
   getOption,
   outputOption,
@@ -11,14 +9,13 @@ import {
   withAuthedSdk,
   writeReadOutput,
 } from "../internal/command.js";
-import { fieldsFlag, outputFlag } from "../internal/command-specs.js";
-import type { CommandSpec } from "../internal/command-specs.js";
+import { withCommandMetadata } from "../internal/command-specs.js";
 import { translate } from "../i18n/index.js";
 import { withTerminalLoader } from "../internal/loader-service.js";
 import { renderEventsTerminal } from "../internal/terminal/events-terminal.js";
 
-const beforeConfig = defineIntegerOption("before", { optional: true });
-const perPageConfig = defineIntegerOption("per-page", { optional: true });
+const beforeOption = Flag.Int("before").pipe(Flag.optional);
+const perPageOption = Flag.Int("per-page").pipe(Flag.optional);
 
 const eventTypeChoices = [
   "file_shared",
@@ -34,11 +31,7 @@ const eventTypeChoices = [
   "zip_created",
 ] as const;
 
-const eventTypeConfig = defineChoiceOption("type", eventTypeChoices, { optional: true });
-
-const beforeOption = beforeConfig.option;
-const perPageOption = perPageConfig.option;
-const eventTypeOption = eventTypeConfig.option;
+const eventTypeOption = Flag.Literals("type", eventTypeChoices).pipe(Flag.optional);
 
 export const filterEventsByType = <
   A extends {
@@ -90,14 +83,8 @@ const eventsList = Command.make(
         value: result,
       });
     }),
-);
-
-export const eventsCommand = Command.make("events", {}, () => Effect.void).pipe(
-  Command.withSubcommands([eventsList]),
-);
-
-export const eventsCommandSpecs = [
-  {
+).pipe(
+  withCommandMetadata(translate("cli.metadata.eventsList"), {
     auth: { required: true },
     capabilities: {
       dryRun: false,
@@ -105,17 +92,10 @@ export const eventsCommandSpecs = [
       rawJsonInput: false,
       streaming: false,
     },
-    command: "events list",
-    input: {
-      flags: [
-        beforeConfig.flag,
-        fieldsFlag(),
-        outputFlag(),
-        perPageConfig.flag,
-        eventTypeConfig.flag,
-      ],
-    },
     kind: "read",
-    purpose: translate("cli.metadata.eventsList"),
-  },
-] satisfies ReadonlyArray<CommandSpec>;
+  }),
+);
+
+export const eventsCommand = Command.make("events", {}, () => Effect.void).pipe(
+  Command.withSubcommands([eventsList]),
+);

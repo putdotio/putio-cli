@@ -14,6 +14,7 @@ import type { CliConfig } from "./internal/config.js";
 import { transfersCommand } from "./commands/transfers.js";
 import { telemetryCommand } from "./commands/telemetry.js";
 import { whoamiCommand } from "./commands/whoami.js";
+import { withCommandMetadata } from "./internal/command-specs.js";
 import { describeCli } from "./internal/metadata.js";
 import { CliCrashReporter } from "./internal/crash-reporting.js";
 import type { CliOutput } from "./internal/output-service.js";
@@ -33,9 +34,22 @@ const describeCommand = Command.make("describe", { output: outputOption }, ({ ou
     const crashReporter = yield* CliCrashReporter;
     yield* writeOutput(describeCli(crashReporter.decision), getOption(output), renderJson);
   }),
+).pipe(
+  withCommandMetadata(translate("cli.metadata.describe"), {
+    auth: { required: false },
+    capabilities: {
+      dryRun: false,
+      fieldSelection: false,
+      rawJsonInput: false,
+      streaming: false,
+    },
+    kind: "utility",
+  }),
 );
 
-const command = Command.make("putio", {}, () => Console.log(translate("cli.root.help"))).pipe(
+export const cliCommand = Command.make("putio", {}, () =>
+  Console.log(translate("cli.root.help")),
+).pipe(
   Command.withSubcommands([
     describeCommand,
     brandCommand,
@@ -172,7 +186,7 @@ export const runCli: (
 ) => Effect.Effect<void, unknown, CliCommandEnvironment> = Effect.fn("putio.cli.run")(function* (
   args: ReadonlyArray<string>,
 ) {
-  const run = Command.runWith(command, {
+  const run = Command.runWith(cliCommand, {
     version: packageJson.version,
   });
 

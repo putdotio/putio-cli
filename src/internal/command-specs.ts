@@ -1,4 +1,5 @@
-import { Predicate, Schema, SchemaAST } from "effect";
+import { Context, Match, Option, Predicate, Schema, SchemaAST } from "effect";
+import { Command, CommandSpec, Flag } from "effect/cli";
 
 const OutputModeSchema = Schema.Literals(["json", "text", "ndjson"] as const);
 
@@ -94,8 +95,6 @@ const CommandOptionSchema = Schema.Struct({
   type: CommandOptionTypeSchema,
 });
 
-export type CommandOption = Schema.Schema.Type<typeof CommandOptionSchema>;
-
 const CommandArgumentSchema = Schema.Struct({
   choices: Schema.optional(Schema.Array(Schema.NonEmptyString)),
   description: Schema.optional(Schema.NonEmptyString),
@@ -103,8 +102,6 @@ const CommandArgumentSchema = Schema.Struct({
   required: Schema.Boolean,
   type: CommandOptionTypeSchema,
 });
-
-export type CommandArgument = Schema.Schema.Type<typeof CommandArgumentSchema>;
 
 const CommandInputSchema = Schema.Struct({
   arguments: Schema.optional(Schema.Array(CommandArgumentSchema)),
@@ -139,7 +136,7 @@ export const CliOutputContractSchema = Schema.Struct({
   supported: Schema.Array(OutputModeSchema),
 });
 
-export type CommandSpec = {
+export type CommandMetadata = {
   readonly auth: { readonly required: boolean };
   readonly capabilities: {
     readonly dryRun: boolean;
@@ -147,69 +144,150 @@ export type CommandSpec = {
     readonly rawJsonInput: boolean;
     readonly streaming: boolean;
   };
-  readonly command: string;
-  readonly input?: {
-    readonly arguments?: ReadonlyArray<CommandArgument>;
-    readonly flags: ReadonlyArray<CommandOption>;
-    readonly json?: JsonInputSpec;
-  };
+  readonly json?: JsonInputSpec;
   readonly kind: CommandKind;
-  readonly purpose: string;
 };
 
-const decodeCommandCatalog = Schema.decodeUnknownSync(Schema.Array(CommandDescriptorSchema));
+const CommandMetadataKey = Context.Service<never, CommandMetadata>("@putdotio/cli/CommandMetadata");
 
-const hasFlag = (spec: CommandSpec, name: string) =>
-  spec.input?.flags.some((flag) => flag.name === name) ?? false;
+const IntegerValuesKey = Context.Service<never, true>("@putdotio/cli/IntegerValues");
 
-const validateCommandSpecs = (specs: ReadonlyArray<CommandSpec>) => {
+export const withCommandMetadata =
+  (purpose: string, metadata: CommandMetadata) =>
+  <const Name extends string, Input, ContextInput, E, R>(
+    self: Command.Command<Name, Input, ContextInput, E, R>,
+  ) =>
+    Command.annotate(Command.withDescription(self, purpose), CommandMetadataKey, metadata);
+
+export const withIntegerValues = Flag.annotate(IntegerValuesKey, true);
+
+type CommandDescriptor = Schema.Schema.Type<typeof CommandDescriptorSchema>;
+
+const decodeCommandDescriptor = Schema.decodeUnknownSync(CommandDescriptorSchema);
+
+const leafPaths = (
+  command: Command.Command.Any,
+  path: ReadonlyArray<string>,
+): ReadonlyArray<ReadonlyArray<string>> => {
+  const children = command.subcommands.flatMap((group) => group.commands);
+
+  return children.length === 0
+    ? [path]
+    : children.flatMap((child) => leafPaths(child, [...path, child.name]));
+};
+
+const describeParamType = (command: string, param: CommandSpec.Argument) =>
+  Match.value(param.type).pipe(
+    Match.tag("Boolean", () => ({ type: "boolean" })),
+    Match.tag("Int", () => ({ type: "integer" })),
+    Match.tag("Choice", ({ values }) => ({ choices: values, type: "enum" })),
+    Match.tag("String", () => ({
+      type:
+        Context.getOrUndefined(param.annotations, IntegerValuesKey) === true ? "integer" : "string",
+    })),
+    Match.orElse(({ _tag }) => {
+      throw new Error(
+        `Command \`${command}\` declares \`${param.name}\` with unsupported type ${_tag}.`,
+      );
+    }),
+  );
+
+const defaultValueOf = (fallbacks: ReadonlyArray<CommandSpec.Fallback>) => {
+  const [first] = fallbacks;
+
+  return first?._tag === "Default" ? first.value : undefined;
+};
+
+const describeLeaf = (root: Command.Command.Any, path: ReadonlyArray<string>) => {
+  const command = path.slice(1).join(" ");
+  const spec = Option.getOrThrow(CommandSpec.resolve(root, path, { builtIns: [] }));
+  const metadata = Context.getOrUndefined(spec.annotations, CommandMetadataKey);
+
+  if (metadata === undefined) {
+    throw new Error(`Command \`${command}\` has no describe metadata.`);
+  }
+
+  const flags = spec.flags.map((flag) => ({
+    ...describeParamType(command, flag),
+    defaultValue: defaultValueOf(flag.fallbacks),
+    description: flag.description,
+    name: flag.name,
+    repeated: flag.variadic !== undefined,
+    required: flag.required,
+  }));
+
+  const args = spec.arguments.map((argument) => ({
+    ...describeParamType(command, argument),
+    description: argument.description,
+    name: argument.name,
+    required: argument.required,
+  }));
+
+  return decodeCommandDescriptor({
+    auth: metadata.auth,
+    capabilities: metadata.capabilities,
+    command,
+    input: {
+      arguments: args.length > 0 ? args : undefined,
+      flags,
+      json: metadata.json,
+    },
+    kind: metadata.kind,
+    purpose: spec.description,
+  });
+};
+
+const hasFlag = (descriptor: CommandDescriptor, name: string) =>
+  descriptor.input.flags.some((flag) => flag.name === name);
+
+const validateCommandDescriptors = (descriptors: ReadonlyArray<CommandDescriptor>) => {
   const seenCommands = new Set<string>();
 
-  for (const spec of specs) {
-    if (seenCommands.has(spec.command)) {
-      throw new Error(`Duplicate CLI command metadata entry: ${spec.command}`);
+  for (const descriptor of descriptors) {
+    if (seenCommands.has(descriptor.command)) {
+      throw new Error(`Duplicate CLI command metadata entry: ${descriptor.command}`);
     }
 
-    seenCommands.add(spec.command);
+    seenCommands.add(descriptor.command);
 
-    if (spec.capabilities.dryRun && !hasFlag(spec, "dry-run")) {
+    if (descriptor.capabilities.dryRun && !hasFlag(descriptor, "dry-run")) {
       throw new Error(
-        `Command metadata for \`${spec.command}\` advertises dry-run without a dry-run flag.`,
+        `Command metadata for \`${descriptor.command}\` advertises dry-run without a dry-run flag.`,
       );
     }
 
-    if (spec.capabilities.rawJsonInput) {
-      if (!hasFlag(spec, "json")) {
+    if (descriptor.capabilities.rawJsonInput) {
+      if (!hasFlag(descriptor, "json")) {
         throw new Error(
-          `Command metadata for \`${spec.command}\` advertises raw JSON input without a json flag.`,
+          `Command metadata for \`${descriptor.command}\` advertises raw JSON input without a json flag.`,
         );
       }
 
-      if (spec.input?.json === undefined) {
+      if (descriptor.input.json === undefined) {
         throw new Error(
-          `Command metadata for \`${spec.command}\` advertises raw JSON input without a JSON schema.`,
+          `Command metadata for \`${descriptor.command}\` advertises raw JSON input without a JSON schema.`,
         );
       }
     }
 
-    if (spec.capabilities.fieldSelection && !hasFlag(spec, "fields")) {
+    if (descriptor.capabilities.fieldSelection && !hasFlag(descriptor, "fields")) {
       throw new Error(
-        `Command metadata for \`${spec.command}\` advertises field selection without a fields flag.`,
+        `Command metadata for \`${descriptor.command}\` advertises field selection without a fields flag.`,
       );
     }
 
-    if (hasFlag(spec, "page-all") && spec.kind !== "read") {
+    if (hasFlag(descriptor, "page-all") && descriptor.kind !== "read") {
       throw new Error(
-        `Command metadata for \`${spec.command}\` uses page-all outside a read command.`,
+        `Command metadata for \`${descriptor.command}\` uses page-all outside a read command.`,
       );
     }
   }
 
-  return specs;
+  return descriptors;
 };
 
-export const decodeCommandSpecs = (specs: ReadonlyArray<CommandSpec>) =>
-  decodeCommandCatalog(validateCommandSpecs(specs));
+export const describeCommandTree = (root: Command.Command.Any) =>
+  validateCommandDescriptors(leafPaths(root, [root.name]).map((path) => describeLeaf(root, path)));
 
 const stringSpec = (): JsonInputSpec => ({ kind: "string" });
 const integerSpec = (): JsonInputSpec => ({ kind: "integer" });
@@ -236,164 +314,6 @@ const objectSpec = (
   kind: "object",
   properties,
   rules,
-});
-
-export const outputFlag = (): CommandOption => ({
-  choices: ["json", "text", "ndjson"],
-  name: "output",
-  repeated: false,
-  required: false,
-  type: "enum",
-});
-
-export const dryRunFlag = (): CommandOption => ({
-  defaultValue: false,
-  name: "dry-run",
-  repeated: false,
-  required: false,
-  type: "boolean",
-});
-
-export const jsonFlag = (): CommandOption => ({
-  name: "json",
-  repeated: false,
-  required: false,
-  type: "string",
-});
-
-export const fieldsFlag = (): CommandOption => ({
-  description:
-    "Comma-separated top-level response fields only. Requires structured output and rejects dots, brackets, path traversal, and query fragments.",
-  name: "fields",
-  repeated: false,
-  required: false,
-  type: "string",
-});
-
-export const pageAllFlag = (): CommandOption => ({
-  defaultValue: false,
-  description:
-    "Continue cursor-backed reads until the cursor is exhausted. Requires structured output.",
-  name: "page-all",
-  repeated: false,
-  required: false,
-  type: "boolean",
-});
-
-export const booleanFlag = (
-  name: string,
-  options: {
-    readonly defaultValue?: boolean;
-    readonly description?: string;
-    readonly required?: boolean;
-  } = {},
-): CommandOption => ({
-  defaultValue: options.defaultValue,
-  description: options.description,
-  name,
-  repeated: false,
-  required: options.required ?? false,
-  type: "boolean",
-});
-
-export const integerFlag = (
-  name: string,
-  options: {
-    readonly description?: string;
-    readonly required?: boolean;
-  } = {},
-): CommandOption => ({
-  description: options.description,
-  name,
-  repeated: false,
-  required: options.required ?? false,
-  type: "integer",
-});
-
-export const repeatedIntegerFlag = (
-  name: string,
-  options: {
-    readonly description?: string;
-    readonly required?: boolean;
-  } = {},
-): CommandOption => ({
-  description: options.description,
-  name,
-  repeated: true,
-  required: options.required ?? false,
-  type: "integer",
-});
-
-export const stringFlag = (
-  name: string,
-  options: {
-    readonly defaultValue?: string;
-    readonly description?: string;
-    readonly required?: boolean;
-  } = {},
-): CommandOption => ({
-  defaultValue: options.defaultValue,
-  description: options.description,
-  name,
-  repeated: false,
-  required: options.required ?? false,
-  type: "string",
-});
-
-export const stringArgument = (
-  name: string,
-  options: {
-    readonly description?: string;
-    readonly required?: boolean;
-  } = {},
-): CommandArgument => ({
-  description: options.description,
-  name,
-  required: options.required ?? true,
-  type: "string",
-});
-
-export const integerArgument = (
-  name: string,
-  options: {
-    readonly description?: string;
-    readonly required?: boolean;
-  } = {},
-): CommandArgument => ({
-  description: options.description,
-  name,
-  required: options.required ?? true,
-  type: "integer",
-});
-
-export const repeatedStringFlag = (
-  name: string,
-  options: {
-    readonly description?: string;
-    readonly required?: boolean;
-  } = {},
-): CommandOption => ({
-  description: options.description,
-  name,
-  repeated: true,
-  required: options.required ?? false,
-  type: "string",
-});
-
-export const enumFlag = (
-  name: string,
-  choices: ReadonlyArray<string>,
-  options: {
-    readonly description?: string;
-    readonly required?: boolean;
-  } = {},
-): CommandOption => ({
-  choices: [...choices],
-  description: options.description,
-  name,
-  repeated: false,
-  required: options.required ?? false,
-  type: "enum",
 });
 
 type SchemaAstNode = SchemaAST.AST | undefined;
