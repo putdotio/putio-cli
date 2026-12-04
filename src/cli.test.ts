@@ -142,6 +142,23 @@ describe("cli argv parsing", () => {
     expect(stdout).toContain("Use `putio describe` or `putio --help`.");
   });
 
+  it.each([[], ["auth"], ["auth", "profiles"], ["files"]])(
+    "describes every subcommand in %j help",
+    async (...path: ReadonlyArray<string>) => {
+      const { result, stdout } = await runCli(["putio", ...path, "--help"]);
+
+      const subcommands = stdout
+        .split("SUBCOMMANDS")[1]
+        ?.split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+
+      expect(result._tag).toBe("Success");
+      expect(subcommands?.length).toBeGreaterThan(0);
+      expect(subcommands?.filter((line) => !/\S\s{2,}\S/.test(line))).toEqual([]);
+    },
+  );
+
   it("persists the telemetry opt-out", async () => {
     const { configPath, result, stdout } = await runCli([
       "putio",

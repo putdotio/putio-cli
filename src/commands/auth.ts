@@ -635,6 +635,7 @@ const authProfilesRemove = Command.make(
 
 const authProfiles = Command.make("profiles", {}, () => Effect.void).pipe(
   Command.withSubcommands([authProfilesList, authProfilesUse, authProfilesRemove]),
+  Command.withDescription(translate("cli.metadata.authProfiles")),
 );
 
 export const authCommand = Command.make("auth", {}, () =>
@@ -648,4 +649,5 @@ export const authCommand = Command.make("auth", {}, () =>
     authApprove,
     authProfiles,
   ]),
+  Command.withDescription(translate("cli.metadata.auth")),
 );
