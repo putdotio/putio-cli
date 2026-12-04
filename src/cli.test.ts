@@ -142,10 +142,14 @@ describe("cli argv parsing", () => {
     expect(stdout).toContain("Use `putio describe` or `putio --help`.");
   });
 
-  it.each([[], ["auth"], ["auth", "profiles"], ["files"]])(
-    "describes every subcommand in %j help",
-    async (...path: ReadonlyArray<string>) => {
-      const { result, stdout } = await runCli(["putio", ...path, "--help"]);
+  it.each(["", "auth", "auth profiles", "files"])(
+    "describes every subcommand in putio %s --help",
+    async (path) => {
+      const { result, stdout } = await runCli([
+        "putio",
+        ...path.split(" ").filter((part) => part.length > 0),
+        "--help",
+      ]);
 
       const subcommands = stdout
         .split("SUBCOMMANDS")[1]
