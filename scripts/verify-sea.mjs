@@ -7,7 +7,9 @@ const extension = platform === "win32" ? ".exe" : "";
 const binaryPath = join(process.cwd(), ".artifacts", "sea", `putio${extension}`);
 
 if (!existsSync(binaryPath)) {
-  throw new Error(`Expected SEA binary at ${binaryPath}. Run \`pnpm run build:sea\` first.`);
+  throw new Error(
+    `Expected SEA binary at ${binaryPath}. Run \`pnpm exec vp run build:sea\` first.`,
+  );
 }
 
 const run = (args) =>
