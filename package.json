@@ -16,10 +16,7 @@
     "putio": "./dist/bin.mjs"
   },
   "files": [
-    "AGENTS.md",
-    "CONTRIBUTING.md",
     "dist",
-    "docs",
     "skills"
   ],
   "type": "module",
@@ -41,10 +38,9 @@
     "coverage": "vp test run --coverage",
     "dev": "vp pack --watch",
     "prepack": "vp pack",
-    "skills:lint": "skillcheck lint",
+    "skills:lint": "skillcheck lint && skillcheck lint --root .agents",
     "smoke:pack": "node ./scripts/smoke-packed-install.mts",
     "test": "vp test",
-    "prepublishOnly": "npm run build",
     "verify:sea": "node ./scripts/verify-sea.mjs",
     "verify": "node ./scripts/check-architecture.mts && knip && effect-tsgo vp check . && vp run skills:lint && vp run smoke:pack && vp test run --coverage"
   },
@@ -76,8 +72,5 @@
   "engines": {
     "node": ">=24.19.0"
   },
-  "packageManager": "pnpm@12.26.0",
-  "inlinedDependencies": {
-    "@putdotio/sdk": "19.1.0"
-  }
+  "packageManager": "pnpm@12.26.0"
 }

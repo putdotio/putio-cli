@@ -24,7 +24,7 @@ Ready means `doctor` passes.
 - `verify.sh pty start <name> -- <args>` runs it in a real PTY (a private tmux server per run), the human path: prompts, hidden input, loaders, terminal rendering. Then `pty wait <regex> [secs]`, `pty send <text>`, `pty key Enter`, `pty capture [label]`.
 - `verify.sh config` prints the scratch config and its file mode. `verify.sh requests` prints every request the fixture API saw.
 
-The fixture API (`scripts/fixture-api.mjs`) accepts only `fixture-token`, answers device code `VERIFY1` with the token on the second poll, and serves `account/info` and `files/list`. Any other route returns 404 and is logged. Add a route there when a journey needs one; shape its body from the SDK schema or `src/command-paths.test.ts` fixtures.
+The fixture API (`scripts/fixture-api.mjs`) accepts only `fixture-token`, answers device code `VERIFY1` with the token on the second poll, and serves `account/info`, `files/list`, `transfers/7`, and `transfers/8`. Any other route returns 404 and is logged. Add a route there when a journey needs one; shape its body from the SDK schema or `src/command-paths.test.ts` fixtures.
 
 [`features/README.md`](features/README.md) maps each user-facing feature to its journey. Drive every entry point the map lists for the feature you changed, and add or update its file when the change adds one.
 

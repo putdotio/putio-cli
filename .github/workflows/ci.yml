@@ -382,7 +382,7 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 $assetPath).Hash.ToLower()
           "$hash  $(Split-Path $assetPath -Leaf)" | Out-File "$assetPath.sha256" -Encoding ascii -NoNewline
 
-      - name: Generate SHA-256 checksums
+      - name: List packaged release assets
         shell: pwsh
         run: Get-ChildItem .artifacts/release
 
@@ -457,7 +457,7 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 $assetPath).Hash.ToLower()
           "$hash  $(Split-Path $assetPath -Leaf)" | Out-File "$assetPath.sha256" -Encoding ascii -NoNewline
 
-      - name: Generate SHA-256 checksums
+      - name: List packaged release assets
         shell: pwsh
         run: Get-ChildItem .artifacts/release
 

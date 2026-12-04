@@ -2,7 +2,7 @@
 
 ## Setup
 
-Use the Node version in [`.node-version`](https://github.com/putdotio/putio-cli/blob/main/.node-version), then install
+Use the Node version in [`.node-version`](.node-version), then install
 dependencies and the tracked Git hooks. Pre-push runs the same `verify` gate as
 CI.
 
@@ -38,25 +38,18 @@ Run tests through `pnpm exec vp test` so the runner and `vite-plus/test` imports
 share one Vitest runtime. Focused checks and which one proves which change are
 in [AGENTS.md](AGENTS.md#proof).
 
+## Pull Requests
+
+Follow [`.github/pull_request_template.md`](.github/pull_request_template.md): state the outcome with one visual aid (table, diagram, or code sample) and list remaining risks or unverified behavior. Confirm `pnpm exec vp run verify` passes and update [`README.md`](README.md) and [`skills/putio-cli/SKILL.md`](skills/putio-cli/SKILL.md) when user-facing commands or output change.
+
 ## Effect Versions
 
-Keep `effect` and every `@effect/*` runtime and test package in
-[`package.json`](package.json) on one exact version; Renovate's shared `effect`
-group moves them together. `@effect/tsgo` versions separately and moves in its
-own group, because each release supports a fixed set of Oxlint and TypeScript
-versions. The
-`@putdotio/sdk>effect` override in
-[`pnpm-workspace.yaml`](https://github.com/putdotio/putio-cli/blob/main/pnpm-workspace.yaml)
-holds the SDK on that version; `smoke:pack` fails if the packed install
-resolves more than one. The build bundles the SDK, so the
-CLI and SDK share one Effect runtime. If an SDK release needs an Effect API the
-pinned runtime lacks, add a pnpm patch and register it in
-[`pnpm-workspace.yaml`](https://github.com/putdotio/putio-cli/blob/main/pnpm-workspace.yaml).
+Keep `effect` and every `@effect/*` runtime and test package in [`package.json`](package.json) on one exact version (`@effect/tsgo` versions separately); `smoke:pack` fails if the packed install resolves more than one runtime. If an SDK release needs an Effect API the pinned runtime lacks, patch it in [`pnpm-workspace.yaml`](pnpm-workspace.yaml).
 
 ## Release Setup
 
 Maintainers keep these provider settings in sync with
-[`ci.yml`](https://github.com/putdotio/putio-cli/blob/main/.github/workflows/ci.yml); the release fails without them.
+[`ci.yml`](.github/workflows/ci.yml); the release fails without them.
 
 - GitHub Environment `release`: holds the credentials `ci.yml` reads, no approval, `main` only.
 - `putio-ci` GitHub App: Contents read and write on `putio-cli` and `putdotio/homebrew-tap`.

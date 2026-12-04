@@ -133,7 +133,7 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 $assetPath).Hash.ToLower()
           "$hash  $(Split-Path $assetPath -Leaf)" | Out-File "$assetPath.sha256" -Encoding ascii -NoNewline
 
-      - name: Generate SHA-256 checksums
+      - name: List packaged release assets
         shell: pwsh
         run: Get-ChildItem .artifacts/release
 
@@ -167,6 +167,9 @@ jobs:
           client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
           permission-contents: write
+      - name: Preserve LF patch files
+        shell: pwsh
+        run: git config --global core.autocrlf false
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -213,7 +216,7 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 $assetPath).Hash.ToLower()
           "$hash  $(Split-Path $assetPath -Leaf)" | Out-File "$assetPath.sha256" -Encoding ascii -NoNewline
 
-      - name: Generate SHA-256 checksums
+      - name: List packaged release assets
         shell: pwsh
         run: Get-ChildItem .artifacts/release
 
