@@ -51,7 +51,7 @@
   "dependencies": {
     "@effect/platform-node": "4.2.0",
     "@effect/platform-node-shared": "4.2.0",
-    "@sentry/core": "11.22.0",
+    "@sentry/core": "11.23.0",
     "cli-table3": "^0.6.5",
     "effect": "4.2.0",
     "i18next": "^27.0.0"
@@ -59,7 +59,7 @@
   "devDependencies": {
     "@effect/tsgo": "0.74.1",
     "@effect/vitest": "4.2.0",
-    "@putdotio/sdk": "19.1.0",
+    "@putdotio/sdk": "19.2.0",
     "@types/node": "^26.6.11",
     "@uinaf/oxlint-config": "1.0.5",
     "@uinaf/skillcheck": "1.7.8",
@@ -76,7 +76,7 @@
   "engines": {
     "node": ">=24.19.0"
   },
-  "packageManager": "pnpm@12.25.1",
+  "packageManager": "pnpm@12.26.0",
   "inlinedDependencies": {
     "@putdotio/sdk": "19.1.0"
   }
