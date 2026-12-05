@@ -903,6 +903,7 @@ const filesHlsManifest = Command.make(
 
 const filesStartFrom = Command.make("start-from", {}, () => Effect.void).pipe(
   Command.withSubcommands([filesStartFromGet, filesStartFromSet, filesStartFromReset]),
+  Command.withDescription(translate("cli.metadata.filesStartFrom")),
 );
 
 export const searchCommand = searchCommandBase.pipe(
@@ -921,4 +922,5 @@ export const filesCommand = Command.make("files", {}, () => Effect.void).pipe(
     filesHlsManifest,
     filesStartFrom,
   ]),
+  Command.withDescription(translate("cli.metadata.files")),
 );
