@@ -229,12 +229,12 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
+      '@uinaf/agent-plugin-stuff':
+        specifier: 2.1.0
+        version: 2.1.0
       '@uinaf/oxlint-config':
         specifier: 1.0.5
         version: 1.0.5(oxlint@1.94.0(vite-plus@1.8.0(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(tsrs@7.1.0-beta.tsrs4)(vite-plus@1.8.0(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))
-      '@uinaf/skillcheck':
-        specifier: 1.7.9
-        version: 1.7.9
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.1.1(@vitest/browser@5.1.1)(vitest@5.1.1)
@@ -1323,6 +1323,22 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@uinaf/agent-plugin-stuff@2.1.0':
+    resolution: {integrity: sha512-X4C03XIU0i4lG9+RhjOpjh5W/aRPZrj6JJZoQ9rDnnxCipHa8TSSaRwP+xN0Z8Y/eYpdI2dCrwPdSr8Wp7j22A==}
+    engines: {node: '>=24'}
+    hasBin: true
+    peerDependencies:
+      '@anthropic-ai/claude-agent-sdk': ^0.3.281
+      '@openai/codex-sdk': ^0.156.1 || ^0.157.0 || ^0.160.0 || ^0.161.0 || ^0.163.0 || ^0.164.0 || ^0.165.0 || ^0.166.0 || ^0.167.0 || ^0.169.0 || ^0.170.0 || ^0.171.0 || ^0.172.0 || ^0.174.0
+      promptfoo: ^0.123.1 || ^0.124.0 || ^0.125.0 || ^0.126.0 || ^0.127.0
+    peerDependenciesMeta:
+      '@anthropic-ai/claude-agent-sdk':
+        optional: true
+      '@openai/codex-sdk':
+        optional: true
+      promptfoo:
+        optional: true
+
   '@uinaf/oxlint-config@1.0.5':
     resolution: {integrity: sha512-1Aw3el4CUhaakW7Qjc5s2ryDjOZ8TUMkI0rGjnkBRBDzajeyZAH71kNYDYQlMMqzVeMc5pjcWgnolaYtmA9QUw==}
     engines: {node: ^22.18.0 || >=24.0.0}
@@ -1338,22 +1354,6 @@ packages:
   '@uinaf/oxlint-plugin-no-comments@1.2.0':
     resolution: {integrity: sha512-TTxW9K2E6vwUURvW307BXlvgqSRTxIzaaH9CQNitNP1IozwvSjLWnAAm75fK2FShisZF3SJSIiRYKKBwYzeSZA==}
     engines: {node: '>=20.19.0'}
-
-  '@uinaf/skillcheck@1.7.9':
-    resolution: {integrity: sha512-gu2mX3Q1ulDweNjko7kf6cI73U58juf0z72MgGvysG9CWu7sUGxCIdRprqdX7eA+HLcXGzXcgCOkuhvQoMUmJg==}
-    engines: {node: '>=24'}
-    hasBin: true
-    peerDependencies:
-      '@anthropic-ai/claude-agent-sdk': ^0.3.281
-      '@openai/codex-sdk': ^0.156.1 || ^0.157.0 || ^0.160.0 || ^0.161.0 || ^0.163.0 || ^0.164.0 || ^0.165.0 || ^0.166.0 || ^0.167.0 || ^0.169.0 || ^0.170.0 || ^0.171.0 || ^0.172.0
-      promptfoo: ^0.123.1 || ^0.124.0 || ^0.125.0 || ^0.126.0
-    peerDependenciesMeta:
-      '@anthropic-ai/claude-agent-sdk':
-        optional: true
-      '@openai/codex-sdk':
-        optional: true
-      promptfoo:
-        optional: true
 
   '@vitest/browser-preview@5.1.1':
     resolution: {integrity: sha512-HKTjVL3gVfc/GNcs2z1urdFN5bONsEUb9k+2E1rBL+774SqsPMrtCQ32CVpCbWB+I8ZTokjIFEFAzm+AjCd6RA==}
@@ -2724,6 +2724,8 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
+  '@uinaf/agent-plugin-stuff@2.1.0': {}
+
   '@uinaf/oxlint-config@1.0.5(oxlint@1.94.0(vite-plus@1.8.0(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(tsrs@7.1.0-beta.tsrs4)(vite-plus@1.8.0(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))':
     dependencies:
       '@cloudflare/oxlint-config': 0.2.0(oxlint@1.94.0(vite-plus@1.8.0(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(tsrs@7.1.0-beta.tsrs4)(vite-plus@1.8.0(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))
@@ -2737,8 +2739,6 @@ snapshots:
       - tsrs
 
   '@uinaf/oxlint-plugin-no-comments@1.2.0': {}
-
-  '@uinaf/skillcheck@1.7.9': {}
 
   '@vitest/browser-preview@5.1.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(vitest@5.1.1)':
     dependencies:
