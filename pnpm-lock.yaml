@@ -199,11 +199,11 @@ importers:
   .:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(redis@6.4.0)
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
       '@effect/platform-node-shared':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
       '@sentry/core':
         specifier: 11.23.0
         version: 11.23.0
@@ -211,8 +211,8 @@ importers:
         specifier: ^0.6.5
         version: 0.6.5
       effect:
-        specifier: 4.2.0
-        version: 4.2.0
+        specifier: 4.2.1
+        version: 4.2.1
       i18next:
         specifier: ^27.0.0
         version: 27.2.11(typescript@7.0.2)
@@ -221,11 +221,11 @@ importers:
         specifier: 0.74.1
         version: 0.74.1
       '@effect/vitest':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(vitest@5.1.1)
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(vitest@5.1.1)
       '@putdotio/sdk':
         specifier: 19.2.0
-        version: 19.2.0(effect@4.2.0)
+        version: 19.2.0(effect@4.2.1)
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -316,17 +316,17 @@ packages:
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
     engines: {node: '>=0.1.90'}
 
-  '@effect/platform-node-shared@4.2.0':
-    resolution: {integrity: sha512-jDUwIMXXv+K0cGVg/3P/rFeDNbmPZw1gMwLBXIl8YWo4tExNtE2BI6fSpiFG2ivF8vQ80ee9IZZ0D2YMoTXIEg==}
+  '@effect/platform-node-shared@4.2.1':
+    resolution: {integrity: sha512-c2dtjIuXQZ9O5NfizsFnV5ecIDGx/AekcS8dMXT1WVAf+hreBypVyYnpWYjkKqCxaJUqBfFkByJWsm8yruzsMQ==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: ^4.2.0
+      effect: ^4.2.1
 
-  '@effect/platform-node@4.2.0':
-    resolution: {integrity: sha512-WkG7WrPHMqwt4qEZJ7areQD3jrCqErPsfcwpi/qqgC2aw5ylkIf5iabNxKxzVyyqkkrM6Dmp5BKwZZ+9SXQKHw==}
+  '@effect/platform-node@4.2.1':
+    resolution: {integrity: sha512-CnhbuIoM8oxEzgsRznv7cCyaQtN8XBMoDuUtd7z/V759GlJOBZccu6L84Su5LQb+i1ywoZQ+K2laF8ZX9v7rHQ==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: ^4.2.0
+      effect: ^4.2.1
       redis: '>=5.1.0 <7.0.0'
 
   '@effect/tsgo-darwin-arm64@0.74.1':
@@ -368,10 +368,10 @@ packages:
     resolution: {integrity: sha512-SGfx5zK3mMRDxe5Meli8saW07eQPJTwPhUgFsZ+8uNqWLuHoCHK7Xc2Mv0VWc2X0Z/0YDgwdvwx6bgAsxqxPtw==}
     hasBin: true
 
-  '@effect/vitest@4.2.0':
-    resolution: {integrity: sha512-Aifs7PrGY+6tSYrUjHsnWsdA/DY3RmPiwom0kIbF4U7pf3KwVPe5OllrBhUTQabdFiS4+trc76rPbPEwQBWIfA==}
+  '@effect/vitest@4.2.1':
+    resolution: {integrity: sha512-7F/u/v1xbegPssiyTjGUzpFe2U0V/+jJ4I0KgPPjdc4HNHb35fDPJBWd57Ok8GdT2EDF9n8DIa6EHMcFCCFQfg==}
     peerDependencies:
-      effect: ^4.2.0
+      effect: ^4.2.1
       vitest: 5.1.1
 
   '@emnapi/core@2.0.0-beta.3':
@@ -1644,8 +1644,8 @@ packages:
   dom-accessibility-api@0.5.16:
     resolution: {integrity: sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg==}
 
-  effect@4.2.0:
-    resolution: {integrity: sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ==}
+  effect@4.2.1:
+    resolution: {integrity: sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==}
 
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
@@ -2133,19 +2133,19 @@ snapshots:
   '@colors/colors@1.5.0':
     optional: true
 
-  '@effect/platform-node-shared@4.2.0(effect@4.2.0)':
+  '@effect/platform-node-shared@4.2.1(effect@4.2.1)':
     dependencies:
       '@types/ws': 8.18.2
-      effect: 4.2.0
+      effect: 4.2.1
       ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0)':
+  '@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0)':
     dependencies:
-      '@effect/platform-node-shared': 4.2.0(effect@4.2.0)
-      effect: 4.2.0
+      '@effect/platform-node-shared': 4.2.1(effect@4.2.1)
+      effect: 4.2.1
       redis: 6.4.0
       undici: 8.14.1
     transitivePeerDependencies:
@@ -2183,9 +2183,9 @@ snapshots:
       '@effect/tsgo-win32-arm64': 0.74.1
       '@effect/tsgo-win32-x64': 0.74.1
 
-  '@effect/vitest@4.2.0(effect@4.2.0)(vitest@5.1.1)':
+  '@effect/vitest@4.2.1(effect@4.2.1)(vitest@5.1.1)':
     dependencies:
-      effect: 4.2.0
+      effect: 4.2.1
       vitest: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))
 
   '@emnapi/core@2.0.0-beta.3':
@@ -2553,9 +2553,9 @@ snapshots:
 
   '@polka/url@1.0.0-next.29': {}
 
-  '@putdotio/sdk@19.2.0(effect@4.2.0)':
+  '@putdotio/sdk@19.2.0(effect@4.2.1)':
     dependencies:
-      effect: 4.2.0
+      effect: 4.2.1
 
   '@redis/bloom@6.4.0(@redis/client@6.4.0)':
     dependencies:
@@ -2929,7 +2929,7 @@ snapshots:
 
   dom-accessibility-api@0.5.16: {}
 
-  effect@4.2.0: {}
+  effect@4.2.1: {}
 
   emoji-regex@8.0.0: {}
 
