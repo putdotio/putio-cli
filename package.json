@@ -47,7 +47,7 @@
   "dependencies": {
     "@effect/platform-node": "4.2.1",
     "@effect/platform-node-shared": "4.2.1",
-    "@sentry/core": "11.23.0",
+    "@sentry/core": "11.24.0",
     "cli-table3": "^0.6.5",
     "effect": "4.2.1",
     "i18next": "^27.0.0"
@@ -72,5 +72,5 @@
   "engines": {
     "node": ">=24.19.0"
   },
-  "packageManager": "pnpm@12.26.0"
+  "packageManager": "pnpm@12.28.0"
 }
