@@ -98,4 +98,5 @@ const eventsList = Command.make(
 
 export const eventsCommand = Command.make("events", {}, () => Effect.void).pipe(
   Command.withSubcommands([eventsList]),
+  Command.withDescription(translate("cli.metadata.events")),
 );
