@@ -205,8 +205,8 @@ importers:
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)
       '@sentry/core':
-        specifier: 11.26.0
-        version: 11.26.0
+        specifier: 11.27.0
+        version: 11.27.0
       cli-table3:
         specifier: ^0.6.5
         version: 0.6.5
@@ -215,7 +215,7 @@ importers:
         version: 4.2.1
       i18next:
         specifier: ^27.0.0
-        version: 27.2.11(typescript@7.0.2)
+        version: 27.2.12(typescript@7.0.2)
     devDependencies:
       '@effect/tsgo':
         specifier: 0.74.1
@@ -1113,8 +1113,8 @@ packages:
     resolution: {integrity: sha512-JMjECG8vRRZUffebxoqx9BVorVd0J0u4t9xJGY3E2VAGce47v/C6JutV+5muoEXHgDrx68OnMFaQA8qNeD/0tw==}
     engines: {node: '>=14'}
 
-  '@sentry/core@11.26.0':
-    resolution: {integrity: sha512-YB9NFkO4hbw4CR7Jprwu15xykTN8y4xVK8qKPfax6EVx5uq4r8A92NHomGr+beUuw8/UoJ04X6G/VzdHjkBErA==}
+  '@sentry/core@11.27.0':
+    resolution: {integrity: sha512-XOWLFj4ffYQTlLTSggrXW4dUgRv8FGvnGgQ2M9NoVw0frdpiXvuugmp3zWzVh3vq2qzE06kPlvFTr9lU2i/K2Q==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
   '@standard-schema/spec@1.1.0':
@@ -1708,8 +1708,8 @@ packages:
     resolution: {integrity: sha512-vQKXkjX2W/gG5tm4ONpQTQe/7kDnij4Zb7M+QD7px80jVo9xZLwep2jz3UuYvY18WrsJkzKPGafp1nvwshe/0w==}
     engines: {node: ^20.19.0 || >=22.12.0}
 
-  i18next@27.2.11:
-    resolution: {integrity: sha512-eVp93JFGHkDvTGnshSzDC+R3Vj1xx4F1Zj8q18CDbt9jeh/chIpKMTQ9Ho8oQTs0gJfJRkQtySk/eUVD2PsooQ==}
+  i18next@27.2.12:
+    resolution: {integrity: sha512-4jpNA4vesbGXIvhT4Y6DjdjhrqLFGIzFdFbg5KiOtkFk33dHRcllrfb5bJHLSK2ZSOFIhfqAYZtBZJ2MaEQrnw==}
     engines: {node: '>=22'}
     peerDependencies:
       typescript: ^5 || ^6 || ^7
@@ -2577,7 +2577,7 @@ snapshots:
 
   '@sentry/conventions@0.38.0': {}
 
-  '@sentry/core@11.26.0':
+  '@sentry/core@11.27.0':
     dependencies:
       '@sentry/conventions': 0.38.0
 
@@ -3009,7 +3009,7 @@ snapshots:
     dependencies:
       picomatch: 4.0.7
 
-  i18next@27.2.11(typescript@7.0.2):
+  i18next@27.2.12(typescript@7.0.2):
     optionalDependencies:
       typescript: 7.0.2
 
