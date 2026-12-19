@@ -248,4 +248,7 @@ const sdkCall = Command.make(
 
 export const sdkCommand = Command.make("sdk", {}, () =>
   Console.log(translate("cli.sdk.chooseSubcommand")),
-).pipe(Command.withSubcommands([sdkList, sdkCall]));
+).pipe(
+  Command.withSubcommands([sdkList, sdkCall]),
+  Command.withDescription(translate("cli.metadata.sdk")),
+);

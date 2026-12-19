@@ -158,4 +158,5 @@ const downloadLinksGet = Command.make(
 
 export const downloadLinksCommand = Command.make("download-links", {}, () => Effect.void).pipe(
   Command.withSubcommands([downloadLinksCreate, downloadLinksGet]),
+  Command.withDescription(translate("cli.metadata.downloadLinks")),
 );
