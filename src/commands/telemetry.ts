@@ -73,4 +73,5 @@ const telemetryEnable = Command.make("enable", { output: outputOption }, ({ outp
 
 export const telemetryCommand = Command.make("telemetry", {}, () => Effect.void).pipe(
   Command.withSubcommands([telemetryStatus, telemetryDisable, telemetryEnable]),
+  Command.withDescription(translate("cli.metadata.telemetry")),
 );

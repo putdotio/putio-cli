@@ -492,4 +492,5 @@ export const transfersCommand = Command.make("transfers", {}, () => Effect.void)
     transfersReannounce,
     transfersWatch,
   ]),
+  Command.withDescription(translate("cli.metadata.transfers")),
 );
