@@ -61,7 +61,7 @@
     "@uinaf/oxlint-config": "1.0.6",
     "@vitest/coverage-v8": "catalog:",
     "esbuild": "^0.28.2",
-    "fast-check": "4.11.1",
+    "fast-check": "5.0.1",
     "knip": "6.57.0",
     "postject": "^1.0.0-alpha.6",
     "typescript": "^7.0.2",
