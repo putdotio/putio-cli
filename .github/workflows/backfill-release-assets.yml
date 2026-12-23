@@ -89,23 +89,11 @@ jobs:
           ref: ${{ needs.validate-release-tag.outputs.tag_name }}
           persist-credentials: false
 
-      - name: Read Vite+ version
-        id: tool-versions
-        shell: bash
-        run: |
-          version=$(sed -n 's/^  vite-plus: //p' pnpm-workspace.yaml)
-          test -n "$version"
-          echo "vite-plus-version=${version}" >> "$GITHUB_OUTPUT"
-
       - name: Set up Vite+
         uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
-          version: ${{ steps.tool-versions.outputs.vite-plus-version }}
           node-version-file: ".node-version"
           cache: false
-
-      - name: Install dependencies
-        run: vp install
 
       - name: Build SEA binary
         run: vp run build:sea
@@ -177,23 +165,11 @@ jobs:
           ref: ${{ needs.validate-release-tag.outputs.tag_name }}
           persist-credentials: false
 
-      - name: Read Vite+ version
-        id: tool-versions
-        shell: bash
-        run: |
-          version=$(sed -n 's/^  vite-plus: //p' pnpm-workspace.yaml)
-          test -n "$version"
-          echo "vite-plus-version=${version}" >> "$GITHUB_OUTPUT"
-
       - name: Set up Vite+
         uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
-          version: ${{ steps.tool-versions.outputs.vite-plus-version }}
           node-version-file: ".node-version"
           cache: false
-
-      - name: Install dependencies
-        run: vp install
 
       - name: Build SEA binary
         run: vp run build:sea

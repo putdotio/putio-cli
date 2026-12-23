@@ -41,13 +41,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Vite+
-        uses: ./.github/actions/setup-vp # zizmor: ignore[self-repository]
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           node-version-file: ".node-version"
           cache: true
-
-      - name: Install dependencies
-        run: vp install
 
       - name: Verify repository
         run: vp run verify
@@ -84,7 +81,7 @@ jobs:
           echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Vite+
-        uses: ./.github/actions/setup-vp # zizmor: ignore[self-repository]
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           node-version-file: ".node-version"
           cache: true
@@ -99,9 +96,6 @@ jobs:
             echo "expected Node v${EXPECTED_NODE_VERSION}, got ${actual}" >&2
             exit 1
           fi
-
-      - name: Install dependencies
-        run: vp install
 
       - name: Run tests
         run: vp test run
@@ -127,13 +121,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Vite+
-        uses: ./.github/actions/setup-vp # zizmor: ignore[self-repository]
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           node-version-file: ".node-version"
           cache: true
-
-      - name: Install dependencies
-        run: vp install
 
       - name: Build SEA binary
         run: vp run build:sea
@@ -228,13 +219,10 @@ jobs:
           echo "user_id=${user_id}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Vite+
-        uses: ./.github/actions/setup-vp # zizmor: ignore[self-repository]
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           node-version-file: ".node-version"
           cache: false # credentialed job: never share a dependency cache with pull requests
-
-      - name: Install dependencies
-        run: vp install
 
       - name: Build package
         if: github.event_name != 'workflow_dispatch'
@@ -349,13 +337,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Vite+
-        uses: ./.github/actions/setup-vp # zizmor: ignore[self-repository]
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           node-version-file: ".node-version"
           cache: false # credentialed job: never share a dependency cache with pull requests
-
-      - name: Install dependencies
-        run: vp install
 
       - name: Build SEA binary
         run: vp run build:sea
@@ -429,13 +414,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Vite+
-        uses: ./.github/actions/setup-vp # zizmor: ignore[self-repository]
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           node-version-file: ".node-version"
           cache: false # credentialed job: never share a dependency cache with pull requests
-
-      - name: Install dependencies
-        run: vp install
 
       - name: Build SEA binary
         run: vp run build:sea
