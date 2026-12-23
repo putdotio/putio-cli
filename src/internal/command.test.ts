@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 import { Effect, Exit, Option, Schema } from "effect";
-import fc from "fast-check";
+import {
+  type Arbitrary,
+  array,
+  assert,
+  asyncProperty,
+  constant,
+  nat,
+  string,
+  tuple,
+  uniqueArray,
+} from "fast-check";
 
 import {
   CliCommandInputError,
@@ -281,13 +291,12 @@ describe("selectTopLevelFields", () => {
   });
 });
 
-const pageChain = (pageSizes: fc.Arbitrary<number>) =>
-  fc
-    .uniqueArray(fc.string({ minLength: 1, maxLength: 8 }), { maxLength: 6 })
+const pageChain = (pageSizes: Arbitrary<number>) =>
+  uniqueArray(string({ minLength: 1, maxLength: 8 }), { maxLength: 6 })
     .chain((cursors) =>
-      fc.tuple(
-        fc.constant(cursors),
-        fc.array(pageSizes, { minLength: cursors.length + 1, maxLength: cursors.length + 1 }),
+      tuple(
+        constant(cursors),
+        array(pageSizes, { minLength: cursors.length + 1, maxLength: cursors.length + 1 }),
       ),
     )
     .map(([cursors, sizes]) => {
@@ -336,8 +345,8 @@ describe("collectAllCursorPages", () => {
   };
 
   it("concatenates pages in order and stops at the null cursor", async () => {
-    await fc.assert(
-      fc.asyncProperty(pageChain(fc.nat({ max: 5 })), async (pages) => {
+    await assert(
+      asyncProperty(pageChain(nat({ max: 5 })), async (pages) => {
         const { effect, requested } = collect(pages);
         const result = await Effect.runPromise(effect);
 
@@ -352,10 +361,10 @@ describe("collectAllCursorPages", () => {
   });
 
   it("fails on a repeated cursor without requesting it twice", async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        pageChain(fc.nat({ max: 3 })).filter((pages) => pages.length > 1),
-        fc.nat(),
+    await assert(
+      asyncProperty(
+        pageChain(nat({ max: 3 })).filter((pages) => pages.length > 1),
+        nat(),
         async (pages, pick) => {
           const cursors = pages.flatMap((page) => (page.cursor ? [page.cursor] : []));
           const repeated = cursors[pick % cursors.length];
@@ -379,8 +388,8 @@ describe("collectAllCursorPages", () => {
   });
 
   it("fails once the collected items exceed the item cap", async () => {
-    await fc.assert(
-      fc.asyncProperty(pageChain(fc.nat({ max: 40_000 })), async (pages) => {
+    await assert(
+      asyncProperty(pageChain(nat({ max: 40_000 })), async (pages) => {
         const { effect } = collect(pages);
         const exit = await Effect.runPromiseExit(effect);
         const total = pages.reduce((sum, page) => sum + page.files.length, 0);
