@@ -224,8 +224,8 @@ importers:
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(vitest@5.1.2)
       '@putdotio/sdk':
-        specifier: 19.2.0
-        version: 19.2.0(effect@4.2.1)
+        specifier: 19.2.1
+        version: 19.2.1(effect@4.2.1)
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.12
@@ -1067,8 +1067,8 @@ packages:
   '@polka/url@1.0.0-next.29':
     resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
 
-  '@putdotio/sdk@19.2.0':
-    resolution: {integrity: sha512-X4lvroYECgyhj5FuMe8tKLPlnd6worCMGwYn7/rmwHPFmPNeSQaFo2g+/w3Vlisajs18sCJmikwDcG/p6g3xBQ==}
+  '@putdotio/sdk@19.2.1':
+    resolution: {integrity: sha512-w+iRxAD35xCBdVsSkjj2xyRZkY8CbKT6EuvbaNfLJcrnkHTVHWC3+OzMJrL/YRuFNd5JTojeBD8EUdPiv9VWAg==}
     engines: {node: '>=24.19.0'}
     peerDependencies:
       effect: ^4.2.0
@@ -2522,7 +2522,7 @@ snapshots:
 
   '@polka/url@1.0.0-next.29': {}
 
-  '@putdotio/sdk@19.2.0(effect@4.2.1)':
+  '@putdotio/sdk@19.2.1(effect@4.2.1)':
     dependencies:
       effect: 4.2.1
 
