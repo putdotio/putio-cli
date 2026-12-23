@@ -45,12 +45,3 @@ Follow [`.github/pull_request_template.md`](.github/pull_request_template.md): s
 ## Effect Versions
 
 Keep `effect` and every `@effect/*` runtime and test package in [`package.json`](package.json) on one exact version (`@effect/tsgo` versions separately); `smoke:pack` fails if the packed install resolves more than one runtime. If an SDK release needs an Effect API the pinned runtime lacks, patch it in [`pnpm-workspace.yaml`](pnpm-workspace.yaml).
-
-## Release Setup
-
-Maintainers keep these provider settings in sync with
-[`ci.yml`](.github/workflows/ci.yml); the release fails without them.
-
-- GitHub Environment `release`: holds the credentials `ci.yml` reads, no approval, `main` only.
-- `putio-ci` GitHub App: Contents read and write on `putio-cli` and `putdotio/homebrew-tap`.
-- npm Trusted Publishing for `@putdotio/cli`: owner `putdotio`, repository `putio-cli`, workflow `ci.yml`, environment `release`.

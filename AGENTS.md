@@ -37,7 +37,6 @@ accepts in [tsconfig.json](tsconfig.json).
 
 ## Delivery
 
-- Commit types on `main` decide releases ([`.releaserc.json`](.releaserc.json)).
 - [`install.sh`](install.sh) on `main` is the live `curl | sh` installer; a merge changes it at once.
 
 ## Skills
