@@ -5,6 +5,7 @@ coverage
 .artifacts
 .evidence
 .claude/worktrees/
+.vite-hooks/_/
 .worktrees/
 *.log
 .DS_Store
