@@ -317,7 +317,7 @@ jobs:
           - os: ubuntu-24.04
             asset_os: linux
             asset_arch: amd64
-          - os: macos-latest
+          - os: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
             asset_os: darwin
             asset_arch: arm64
 
@@ -349,28 +349,19 @@ jobs:
         run: vp run verify:sea
 
       - name: Package release assets
-        shell: pwsh
         env:
           RELEASE_VERSION: ${{ needs.release.outputs.release_version }}
+          TARGET: ${{ matrix.asset_os }}-${{ matrix.asset_arch }}
         run: |
-          $version = $env:RELEASE_VERSION
-          $assetBase = "putio-cli-$version-${{ matrix.asset_os }}-${{ matrix.asset_arch }}"
-          $releaseDir = ".artifacts/release"
-          New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
-          $binaryPath = ".artifacts/sea/putio"
-          $stageDir = "$releaseDir/stage"
-          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
-          Copy-Item $binaryPath "$stageDir/putio"
-          tar -czf "$releaseDir/$assetBase.tar.gz" -C $stageDir putio
-          Remove-Item -Recurse -Force $stageDir
-          $assetPath = "$releaseDir/$assetBase.tar.gz"
-
-          $hash = (Get-FileHash -Algorithm SHA256 $assetPath).Hash.ToLower()
-          "$hash  $(Split-Path $assetPath -Leaf)" | Out-File "$assetPath.sha256" -Encoding ascii -NoNewline
+          set -euo pipefail
+          mkdir -p .artifacts/release
+          cd .artifacts/release
+          asset="putio-cli-${RELEASE_VERSION}-${TARGET}.tar.gz"
+          tar -czf "$asset" -C ../sea putio
+          shasum -a 256 "$asset" > "$asset.sha256"
 
       - name: List packaged release assets
-        shell: pwsh
-        run: Get-ChildItem .artifacts/release
+        run: ls -l .artifacts/release
 
       - name: Upload binary assets to the GitHub release
         shell: bash
