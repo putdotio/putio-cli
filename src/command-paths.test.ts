@@ -6,6 +6,7 @@ import { Predicate, Schema } from "effect";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import {
+  CTRL_C,
   FIXTURE_TOKEN,
   runPutio,
   startFixtureApi,
@@ -347,6 +348,18 @@ describe("auth", () => {
     expect(run.config).toMatchObject({
       profiles: { automation: { auth_token: "linked-token" } },
     });
+  });
+
+  it("stops an interactive login on Ctrl-C", async () => {
+    routeDeviceLink();
+    api.route("GET /v2/oauth2/oob/code/PUTIO1", ok({ oauth_token: null }));
+
+    await expect(
+      anonymousLogin(["--timeout-seconds", "1"], {
+        isInteractiveTerminal: true,
+        terminalInput: CTRL_C,
+      }),
+    ).rejects.toThrow("interrupted");
   });
 
   const rateLimited = {
