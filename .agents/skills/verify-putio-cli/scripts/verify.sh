@@ -9,7 +9,7 @@ BIN="$ROOT/dist/bin.mjs"
 usage() {
   cat <<'EOF'
 usage: verify.sh <command>
-  start                     new isolated run: scratch HOME/config, fixture API on loopback
+  start [--putemu]          new isolated run: scratch HOME/config, fixture API or putemu on loopback
   doctor                    read-only health check of the current run; exits 1 on any failure
   cli <name> -- <args...>   run the built binary without a TTY; stdin passes through
   pty start <name> -- <args...>   run the built binary in a real PTY (tmux)
@@ -47,7 +47,7 @@ child_env() {
   port="$(cat "$run/scratch/port")"
 
   printf '%s\n' \
-    "PATH=$PATH" \
+    "PATH=$(dirname "$(node -p process.execPath)"):$PATH" \
     "HOME=$run/scratch/home" \
     "XDG_CONFIG_HOME=$run/scratch/home/.config" \
     "TMPDIR=$run/scratch/tmp" \
@@ -69,29 +69,55 @@ step_dir() {
   echo "$dir"
 }
 
+putemu_output() {
+  local run="$1" started
+  IFS= read -r started
+  jq -er '.url | capture("^http://127\\.0\\.0\\.1:(?<port>[0-9]+)$").port' <<<"$started" >"$run/scratch/port"
+  cat
+}
+
 cmd_start() {
   [[ -f "$BIN" ]] || { echo "missing $BIN; run: pnpm exec vp run build" >&2; exit 1; }
+  if [[ $# -eq 1 && "$1" == --putemu ]]; then
+    command -v putemu >/dev/null && command -v jq >/dev/null || { echo "run: brew install putdotio/tap/putemu jq" >&2; exit 1; }
+  elif [[ $# -gt 0 ]]; then
+    usage >&2
+    exit 2
+  fi
 
   local id
   id="$(date +%Y%m%d-%H%M%S)-$$"
   local run="$BASE/$id"
   mkdir -p "$run/scratch/home/.config" "$run/scratch/tmp" "$run/evidence"
 
-  node "$SKILL_DIR/scripts/fixture-api.mjs" \
-    --log "$run/evidence/requests.jsonl" \
-    --port-file "$run/scratch/port" \
-    >"$run/scratch/fixture.log" 2>&1 &
-  echo $! >"$run/scratch/fixture.pid"
+  if [[ "${1:-}" == --putemu ]]; then
+    mkfifo "$run/scratch/events"
+    putemu_output "$run" <"$run/scratch/events" >"$run/evidence/requests.jsonl" 2>"$run/scratch/events.log" &
+    XDG_CACHE_HOME="$run/scratch" putemu start --json --port 0 \
+      >"$run/scratch/events" 2>"$run/scratch/fixture.log" &
+  else
+    node "$SKILL_DIR/scripts/fixture-api.mjs" \
+      --log "$run/evidence/requests.jsonl" \
+      --port-file "$run/scratch/port" \
+      >"$run/scratch/fixture.log" 2>&1 &
+  fi
+  local pid=$!
+  echo "$pid" >"$run/scratch/fixture.pid"
 
   for _ in $(seq 1 50); do
     [[ -s "$run/scratch/port" ]] && break
     sleep 0.1
   done
 
-  [[ -s "$run/scratch/port" ]] || { echo "fixture API did not start; see $run/scratch/fixture.log" >&2; exit 1; }
+  if [[ ! -s "$run/scratch/port" ]]; then
+    kill "$pid" 2>/dev/null || true
+    echo "fixture API did not start; see $run/scratch/fixture.log" >&2
+    exit 1
+  fi
 
   {
     echo "revision: $(git -C "$ROOT" rev-parse HEAD)"
+    if [[ "${1:-}" == --putemu ]]; then putemu --version; fi
     echo "dirty: $(git -C "$ROOT" status --porcelain | wc -l | tr -d ' ') paths"
     echo "binary_sha256: $(shasum -a 256 "$BIN" | cut -d' ' -f1)"
     echo "started: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -118,7 +144,11 @@ cmd_doctor() {
   check "binary built after the last src change" "[[ -z \"\$(find '$ROOT/src' -newer '$BIN' -type f | head -1)\" ]]"
   check "binary has no crash-reporting DSN" "! grep -rqE 'https://[A-Za-z0-9]+@[A-Za-z0-9.-]+/[0-9]+' '$ROOT/dist'"
   check "fixture API process is ours and alive" "kill -0 '$pid' 2>/dev/null"
-  check "fixture API answers on 127.0.0.1:$port" "curl -fsS 'http://127.0.0.1:$port/__health' | grep -q verify-putio-cli"
+  if [[ -d "$run/scratch/putemu" ]]; then
+    check "putemu answers on 127.0.0.1:$port" "XDG_CACHE_HOME='$run/scratch' putemu log --port '$port' >/dev/null"
+  else
+    check "fixture API answers on 127.0.0.1:$port" "curl -fsS 'http://127.0.0.1:$port/__health' | grep -q verify-putio-cli"
+  fi
   check "child env has no PUTIO_CLI_TOKEN" "! child_env '$run' | grep -q '^PUTIO_CLI_TOKEN='"
   check "config path is inside the run" "child_env '$run' | grep -q '^PUTIO_CLI_CONFIG_PATH=$run/scratch/'"
   check "every API URL is loopback" "! child_env '$run' | grep -E '^PUTIO_CLI_(API|UPLOAD|WEB_APP)' | grep -vq '=http://127.0.0.1:'"
@@ -245,7 +275,7 @@ cmd_stop() {
 }
 
 case "${1:-}" in
-  start) cmd_start ;;
+  start) shift; cmd_start "$@" ;;
   doctor) cmd_doctor ;;
   cli) shift; cmd_cli "$@" ;;
   pty) shift; cmd_pty "$@" ;;
