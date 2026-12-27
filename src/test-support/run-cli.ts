@@ -191,9 +191,14 @@ export const startFixtureApi = async () => {
 
 export type FixtureApi = Awaited<ReturnType<typeof startFixtureApi>>;
 
+export const CTRL_C = "\u0003";
+
 const keyPress = (name: string, input?: string): Terminal.UserInput => ({
   input: Option.fromUndefinedOr(input),
-  key: { ctrl: false, meta: false, name, shift: false },
+  key:
+    input === CTRL_C
+      ? { ctrl: true, meta: false, name: "c", shift: false }
+      : { ctrl: false, meta: false, name, shift: false },
 });
 
 const scriptedTerminalLayer = (typed: string, displayed: Array<string>) =>

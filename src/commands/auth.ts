@@ -4,7 +4,6 @@ import {
   Cause,
   Console,
   Effect,
-  Fiber,
   Option,
   Queue,
   Redacted,
@@ -89,26 +88,47 @@ const AuthApproveInputSchema = Schema.Struct({
   code: NonBlankStringSchema,
 });
 
-const waitForOpenShortcut = (url: string) =>
+const readLoginKey = Effect.gen(function* () {
+  const terminal = yield* Terminal.Terminal;
+  const input = yield* terminal.readInput;
+
+  while (true) {
+    const event = yield* Queue.take(input);
+    const keyInput = Option.getOrElse(event.input, () => "").toLowerCase();
+
+    if (event.key.ctrl && event.key.name === "c") {
+      return "interrupt" as const;
+    }
+
+    if (event.key.name === "o" || keyInput === "o") {
+      return "open" as const;
+    }
+  }
+}).pipe(
+  Effect.scoped,
+  Effect.catchIf(Cause.isDone, () => Effect.succeed("closed" as const)),
+);
+
+const handleLoginKeys = (url: string) =>
   Effect.gen(function* () {
     const runtimeService = yield* CliRuntime;
 
     if (!runtimeService.isInteractiveTerminal) {
-      return false;
+      return yield* Effect.never;
     }
 
-    const terminal = yield* Terminal.Terminal;
-    const input = yield* terminal.readInput;
+    const key = yield* readLoginKey;
 
-    while (true) {
-      const event = yield* Queue.take(input);
-      const keyInput = Option.getOrElse(event.input, () => "").toLowerCase();
-
-      if (event.key.name === "o" || keyInput === "o") {
-        return yield* runtimeService.openExternal(url);
-      }
+    if (key === "interrupt") {
+      return yield* Effect.interrupt;
     }
-  }).pipe(Effect.catchIf(Cause.isDone, () => Effect.succeed(false)));
+
+    if (key === "open") {
+      yield* runtimeService.openExternal(url);
+    }
+
+    return yield* Effect.never;
+  });
 
 const resolveProfileArgument = (profile: string) =>
   validateAuthProfileName(profile).pipe(
@@ -368,26 +388,20 @@ const authLogin = Command.make(
         ? Console.log(instructionMessage)
         : runtimeService.writeStderr(`${instructionMessage}\n`);
 
-      const openShortcutFiber =
-        outputMode === "terminal" && !browserOpened
-          ? yield* Effect.forkScoped(waitForOpenShortcut(linkUrl))
-          : undefined;
-
-      yield* Effect.addFinalizer(() =>
-        openShortcutFiber ? Fiber.interrupt(openShortcutFiber) : Effect.void,
-      );
+      const deviceToken = waitForDeviceToken({
+        code,
+        timeoutMs,
+        checkCodeMatch: (authCode) => provideSdk({ apiBaseUrl }, sdk.auth.checkCodeMatch(authCode)),
+      });
 
       const token = yield* withTerminalLoader(
         {
           message: translate("cli.auth.login.waiting"),
           output: getOption(output),
         },
-        waitForDeviceToken({
-          code,
-          timeoutMs,
-          checkCodeMatch: (authCode) =>
-            provideSdk({ apiBaseUrl }, sdk.auth.checkCodeMatch(authCode)),
-        }),
+        outputMode === "terminal" && !browserOpened
+          ? Effect.raceFirst(deviceToken, handleLoginKeys(linkUrl))
+          : deviceToken,
       );
 
       const {
