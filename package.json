@@ -55,7 +55,7 @@
   "devDependencies": {
     "@effect/tsgo": "0.80.0",
     "@effect/vitest": "4.2.2",
-    "@putdotio/sdk": "19.2.1",
+    "@putdotio/sdk": "19.2.2",
     "@types/node": "^26.6.11",
     "@uinaf/agent-plugin-stuff": "5.1.4",
     "@uinaf/oxlint-config": "3.0.0",
@@ -74,6 +74,6 @@
   },
   "packageManager": "pnpm@12.31.0",
   "inlinedDependencies": {
-    "@putdotio/sdk": "19.2.1"
+    "@putdotio/sdk": "19.2.2"
   }
 }
