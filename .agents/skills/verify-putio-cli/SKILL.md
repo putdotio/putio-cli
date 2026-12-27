@@ -14,6 +14,12 @@ Every run is a **sandbox**: scratch `HOME` and config, a fixture put.io API on `
 
 Ready means `doctor` passes.
 
+For a transfer that changes over time, run `brew install putdotio/tap/putemu jq`
+and use `verify.sh start --putemu`. This run owns a separate emulator on a random
+loopback port. Sign in with `putemu-token`. `verify.sh requests` shows route
+templates and marks unknown requests. Use the default fixture for exact request
+paths, timestamps and fixed transfer states.
+
 ## Doctor
 
 `verify.sh doctor` checks, read-only, that the binary is newer than every file in `src/`, carries no crash-reporting DSN, the fixture process is this run's and answers, and the child env holds no token and only loopback URLs. Run it after `start` and whenever a result looks wrong. Every line must say `ok`; a `FAIL` means the run proves nothing until fixed.
