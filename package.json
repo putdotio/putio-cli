@@ -57,7 +57,7 @@
     "@effect/vitest": "4.2.2",
     "@putdotio/sdk": "19.2.1",
     "@types/node": "^26.6.11",
-    "@uinaf/agent-plugin-stuff": "4.0.0",
+    "@uinaf/agent-plugin-stuff": "5.1.4",
     "@uinaf/oxlint-config": "3.0.0",
     "@vitest/coverage-v8": "catalog:",
     "esbuild": "^0.28.2",
