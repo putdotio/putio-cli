@@ -230,8 +230,8 @@ importers:
         specifier: ^26.6.11
         version: 26.6.12
       '@uinaf/agent-plugin-stuff':
-        specifier: 4.0.0
-        version: 4.0.0
+        specifier: 5.1.4
+        version: 5.1.4
       '@uinaf/oxlint-config':
         specifier: 3.0.0
         version: 3.0.0(oxlint@1.99.0(vite-plus@1.12.0(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1)))(tsrs@7.1.0)(vite-plus@1.12.0(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1))
@@ -1329,19 +1329,13 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@uinaf/agent-plugin-stuff@4.0.0':
-    resolution: {integrity: sha512-7nGaNXrrzPQLjgodIIyzaB12Wasl+AeaWhCMa9DqqEGPYbj90zmPxNwm1lRa85wQddygFQNUPlMTibf5d8ZqPQ==}
+  '@uinaf/agent-plugin-stuff@5.1.4':
+    resolution: {integrity: sha512-esQSbPW2GqO8FDXWbZcPSQlXDFYSXJ5kRWsFwLKR7jLYWE4HrIiHvL0uuLXm5qtsU794zotGFvPUIlAL4mrYwA==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
-      '@anthropic-ai/claude-agent-sdk': ^0.3.281
-      '@openai/codex-sdk': ^0.156.1 || ^0.157.0 || ^0.160.0 || ^0.161.0 || ^0.163.0 || ^0.164.0 || ^0.165.0 || ^0.166.0 || ^0.167.0 || ^0.169.0 || ^0.170.0 || ^0.171.0 || ^0.172.0 || ^0.174.0 || ^0.175.0 || ^0.177.0
       promptfoo: ^0.123.1 || ^0.124.0 || ^0.125.0 || ^0.126.0 || ^0.127.0 || ^0.128.0
     peerDependenciesMeta:
-      '@anthropic-ai/claude-agent-sdk':
-        optional: true
-      '@openai/codex-sdk':
-        optional: true
       promptfoo:
         optional: true
 
@@ -2673,7 +2667,7 @@ snapshots:
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
-  '@uinaf/agent-plugin-stuff@4.0.0': {}
+  '@uinaf/agent-plugin-stuff@5.1.4': {}
 
   '@uinaf/oxlint-config@3.0.0(oxlint@1.99.0(vite-plus@1.12.0(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1)))(tsrs@7.1.0)(vite-plus@1.12.0(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1))':
     dependencies:
