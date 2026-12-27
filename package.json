@@ -74,6 +74,6 @@
   },
   "packageManager": "pnpm@12.31.0",
   "inlinedDependencies": {
-    "@putdotio/sdk": "19.2.1"
+    "@putdotio/sdk": "19.2.0"
   }
 }
