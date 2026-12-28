@@ -59,7 +59,7 @@ const TransfersCleanInputSchema = Schema.Struct({
 export const isTerminalTransferStatus = (status: string) =>
   WATCH_TERMINAL_STATUSES.some((terminalStatus) => terminalStatus === status);
 
-export const renderTransfers = (
+const renderTransfers = (
   transfers: ReadonlyArray<{
     readonly id: number;
     readonly status: string;

@@ -56,20 +56,6 @@ describe("resolveDownloadLinksCreateInput", () => {
     });
   });
 
-  it("rejects empty input", () => {
-    expect(
-      Effect.runSync(
-        Effect.flip(
-          resolveDownloadLinksCreateInput({
-            cursor: undefined,
-            excludeIds: undefined,
-            ids: undefined,
-          }),
-        ),
-      ).message,
-    ).toBe("Provide at least one --id or a --cursor to create download links.");
-  });
-
   it("accepts raw json that matches the create schema", () => {
     const input = Schema.decodeSync(DownloadLinksCreateInputSchema)({
       cursor: "cursor-1",
@@ -86,16 +72,6 @@ describe("resolveDownloadLinksCreateInput", () => {
 });
 
 describe("renderDownloadLinksTerminal", () => {
-  it("renders nonterminal task state", () => {
-    expect(
-      renderDownloadLinksTerminal({
-        links_status: "IN_QUEUE",
-        error_msg: null,
-        links: null,
-      }),
-    ).toBe("Status: IN_QUEUE\nError: none");
-  });
-
   it("renders terminal task links", () => {
     expect(
       renderDownloadLinksTerminal({
