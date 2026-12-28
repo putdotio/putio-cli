@@ -960,18 +960,32 @@ describe("file writes", () => {
     expect(api.requests).toEqual([]);
   });
 
-  it.each([
+  describe.each([
     ["flags", ["--id", "1", "--id", "2", "--parent-id", "9"]],
     ["raw json", ["--json", '{"ids":[1,2],"parent_id":9}']],
-  ])("moves files from %s", async (_input, args) => {
-    api.route("POST /v2/files/move", ok({ errors: [] }));
+  ])("files move from %s", (_input, args) => {
+    it.each([
+      ["moves both files", []],
+      [
+        "reports a conflict for the second file",
+        [{ id: 2, name: "movie.mkv", error_type: "NAME_ALREADY_EXIST", status_code: 400 }],
+      ],
+    ])("%s", async (_scenario, errors) => {
+      api.route("POST /v2/files/move", ok({ errors }));
 
-    const run = await putio("files", "move", ...args, "--output", "json");
+      const run = await putio("files", "move", ...args, "--output", "json");
 
-    expect(run.exitCode).toBe(0);
-    expect(api.requests).toEqual([
-      expect.objectContaining({ body: { file_ids: "1,2", parent_id: "9" } }),
-    ]);
+      expect(run.exitCode).toBe(0);
+      expect(stdoutJson(run)).toEqual({ errors, ids: [1, 2], parentId: 9 });
+      expect(api.requests).toEqual([
+        expect.objectContaining({
+          authorization: AUTHORIZATION,
+          method: "POST",
+          path: "/v2/files/move",
+          body: { file_ids: "1,2", parent_id: "9" },
+        }),
+      ]);
+    });
   });
 
   it("reports a refused move as a permission error, not a sign-in failure", async () => {

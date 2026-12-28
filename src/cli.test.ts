@@ -440,74 +440,21 @@ describe("cli argv parsing", () => {
     await expect(readFile(removeResult.configPath, "utf8")).rejects.toThrow();
   });
 
-  it("accepts repeated file ids for move and reaches auth resolution", async () => {
+  it.each([
+    ["files", "move", ["--parent-id", "3"]],
+    ["files", "delete", []],
+    ["transfers", "cancel", []],
+    ["download-links", "create", []],
+  ])("reaches auth resolution with repeated ids for `%s %s`", async (group, command, args) => {
     const { result } = await runCli([
       "putio",
-      "files",
-      "move",
+      group,
+      command,
       "--id",
       "1",
       "--id",
       "2",
-      "--parent-id",
-      "3",
-      "--output",
-      "json",
-    ]);
-
-    expect(result._tag).toBe("Failure");
-
-    expect(failureText(result)).toContain("No put.io token is configured");
-    expect(failureText(result)).not.toContain("not a integer");
-  });
-
-  it("accepts repeated file ids for delete and reaches auth resolution", async () => {
-    const { result } = await runCli([
-      "putio",
-      "files",
-      "delete",
-      "--id",
-      "1",
-      "--id",
-      "2",
-      "--output",
-      "json",
-    ]);
-
-    expect(result._tag).toBe("Failure");
-
-    expect(failureText(result)).toContain("No put.io token is configured");
-    expect(failureText(result)).not.toContain("not a integer");
-  });
-
-  it("accepts repeated transfer ids for cancel and reaches auth resolution", async () => {
-    const { result } = await runCli([
-      "putio",
-      "transfers",
-      "cancel",
-      "--id",
-      "1",
-      "--id",
-      "2",
-      "--output",
-      "json",
-    ]);
-
-    expect(result._tag).toBe("Failure");
-
-    expect(failureText(result)).toContain("No put.io token is configured");
-    expect(failureText(result)).not.toContain("not a integer");
-  });
-
-  it("accepts repeated download-link ids and reaches auth resolution", async () => {
-    const { result } = await runCli([
-      "putio",
-      "download-links",
-      "create",
-      "--id",
-      "1",
-      "--id",
-      "2",
+      ...args,
       "--output",
       "json",
     ]);
