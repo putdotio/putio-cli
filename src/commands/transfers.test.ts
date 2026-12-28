@@ -4,23 +4,7 @@ import {
   isTerminalTransferStatus,
   renderTransferAddResult,
   renderTransferWatchFinishedTerminal,
-  renderTransfers,
 } from "./transfers.js";
-
-describe("renderTransfers", () => {
-  it("renders transfers as tab-separated rows", () => {
-    expect(
-      renderTransfers([
-        {
-          id: 7,
-          status: "COMPLETED",
-          percent_done: 100,
-          name: "ubuntu.iso",
-        },
-      ]),
-    ).toBe("7\tCOMPLETED\t100\tubuntu.iso");
-  });
-});
 
 describe("renderTransferAddResult", () => {
   it("renders successful additions without an error section", () => {
@@ -33,10 +17,16 @@ describe("renderTransferAddResult", () => {
             percent_done: 0,
             name: "ubuntu.iso",
           },
+          {
+            id: 8,
+            status: "COMPLETED",
+            percent_done: 100,
+            name: "debian.iso",
+          },
         ],
         errors: [],
       }),
-    ).toBe("transfers: 1\n7\tWAITING\t0\tubuntu.iso");
+    ).toBe("transfers: 2\n7\tWAITING\t0\tubuntu.iso\n8\tCOMPLETED\t100\tdebian.iso");
   });
 
   it("includes the error section when some URLs fail", () => {
