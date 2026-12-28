@@ -4,16 +4,15 @@ A user checks who they are signed in as, where the auth comes from, and lists fi
 
 ## Driving it with verify.sh
 
-Preconditions: a fresh run. For signed-in steps, first `printf fixture-token | verify.sh cli login-stdin -- auth login --token-stdin --output json`.
+Preconditions: a fresh run. For signed-in steps, first `printf putemu-token | verify.sh cli login-stdin -- auth login --token-stdin --output json`.
 
 - **Signed out.** Before login: `verify.sh cli whoami-anon -- whoami --output json`. Exit `1`; stderr JSON `error.message` names `PUTIO_CLI_TOKEN` and `putio auth login`.
-- **Who am I.** `verify.sh cli whoami -- whoami --output json`. Exit `0`; stdout `auth.source` is `config` and `info.username` is `fixture-user`; `verify.sh requests` shows `GET /v2/account/info` with `Token fixture-token`.
+- **Who am I.** `verify.sh cli whoami -- whoami --output json`. Exit `0`; stdout `auth.source` is `config` and `info.username` is `robin`; `verify.sh requests` shows `GET /v2/account/info` with status `200`.
 - **Field selection.** `verify.sh cli whoami-fields -- whoami --fields auth --output json`. Stdout has `auth` and no `info`.
 - **Auth status.** `verify.sh cli auth-status -- auth status --output json`. Stdout has `"authenticated": true`, `"authMethod": "token"`, and the scratch `configPath`.
-- **List files.** `verify.sh cli files-list -- files list --output json`. Stdout lists `Movies` under `Your Files`.
-- **Terminal view.** `verify.sh pty start whoami-terminal -- whoami`, `pty wait fixture-user`, `pty capture`. The screen shows the account in terminal layout.
+- **List files.** `verify.sh cli files-list -- files list --output json`. Stdout lists `Films` under `Your Files`.
+- **Terminal view.** `verify.sh pty start whoami-terminal -- whoami`, `pty wait robin`, `pty capture`. The screen shows the account in terminal layout.
 
 ## Gotchas
 
-- The fixture answers `401` to any token but `fixture-token`; a `401` here means the saved token is wrong.
 - `files list` is a streaming read; `--output ndjson` changes the shape, so assert per mode.

@@ -9,7 +9,8 @@ BIN="$ROOT/dist/bin.mjs"
 usage() {
   cat <<'EOF'
 usage: verify.sh <command>
-  start [--putemu]          new isolated run: scratch HOME/config, fixture API or putemu on loopback
+  start                     new isolated run: scratch HOME/config, putemu on loopback
+  smoke                     check login, account reads and transfer outcomes in a fresh run
   doctor                    read-only health check of the current run; exits 1 on any failure
   cli <name> -- <args...>   run the built binary without a TTY; stdin passes through
   pty start <name> -- <args...>   run the built binary in a real PTY (tmux)
@@ -17,8 +18,8 @@ usage: verify.sh <command>
   pty key <key>             send one tmux key name (Enter, C-c)
   pty wait <regex> [secs]   wait until the screen matches (default 10s); exits 1 on timeout
   pty capture [label]       save the screen (screen-<label>.txt) and pane state as evidence, print them
-  config                    print the scratch config file and its mode
-  requests                  print the fixture API request log
+  config                    print the redacted scratch config and its mode
+  requests                  print the putemu request log
   stop                      stop what this run started, delete scratch, keep evidence
 Select a run with VERIFY_RUN=<id>; default is the latest run.
 EOF
@@ -78,11 +79,13 @@ putemu_output() {
 
 cmd_start() {
   [[ -f "$BIN" ]] || { echo "missing $BIN; run: pnpm exec vp run build" >&2; exit 1; }
-  if [[ $# -eq 1 && "$1" == --putemu ]]; then
-    command -v putemu >/dev/null && command -v jq >/dev/null || { echo "run: brew install putdotio/tap/putemu jq" >&2; exit 1; }
-  elif [[ $# -gt 0 ]]; then
+  if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --putemu ) ]]; then
     usage >&2
     exit 2
+  fi
+  if ! command -v putemu >/dev/null || ! command -v jq >/dev/null; then
+    echo "run: brew install putdotio/tap/putemu jq" >&2
+    exit 1
   fi
 
   local id
@@ -90,17 +93,10 @@ cmd_start() {
   local run="$BASE/$id"
   mkdir -p "$run/scratch/home/.config" "$run/scratch/tmp" "$run/evidence"
 
-  if [[ "${1:-}" == --putemu ]]; then
-    mkfifo "$run/scratch/events"
-    putemu_output "$run" <"$run/scratch/events" >"$run/evidence/requests.jsonl" 2>"$run/scratch/events.log" &
-    XDG_CACHE_HOME="$run/scratch" putemu start --json --port 0 \
-      >"$run/scratch/events" 2>"$run/scratch/fixture.log" &
-  else
-    node "$SKILL_DIR/scripts/fixture-api.mjs" \
-      --log "$run/evidence/requests.jsonl" \
-      --port-file "$run/scratch/port" \
-      >"$run/scratch/fixture.log" 2>&1 &
-  fi
+  mkfifo "$run/scratch/events"
+  putemu_output "$run" <"$run/scratch/events" >"$run/evidence/requests.jsonl" 2>"$run/scratch/events.log" &
+  XDG_CACHE_HOME="$run/scratch" putemu start --json --port 0 \
+    >"$run/scratch/events" 2>"$run/scratch/fixture.log" &
   local pid=$!
   echo "$pid" >"$run/scratch/fixture.pid"
 
@@ -117,13 +113,14 @@ cmd_start() {
 
   {
     echo "revision: $(git -C "$ROOT" rev-parse HEAD)"
-    if [[ "${1:-}" == --putemu ]]; then putemu --version; fi
+    putemu --version
     echo "dirty: $(git -C "$ROOT" status --porcelain | wc -l | tr -d ' ') paths"
     echo "binary_sha256: $(shasum -a 256 "$BIN" | cut -d' ' -f1)"
     echo "started: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   } >"$run/evidence/run.txt"
 
   echo "$id" >"$BASE/latest"
+  VERIFY_RUN="$id"
   echo "run: $id"
   echo "evidence: $run/evidence"
 }
@@ -144,11 +141,7 @@ cmd_doctor() {
   check "binary built after the last src change" "[[ -z \"\$(find '$ROOT/src' -newer '$BIN' -type f | head -1)\" ]]"
   check "binary has no crash-reporting DSN" "! grep -rqE 'https://[A-Za-z0-9]+@[A-Za-z0-9.-]+/[0-9]+' '$ROOT/dist'"
   check "fixture API process is ours and alive" "kill -0 '$pid' 2>/dev/null"
-  if [[ -d "$run/scratch/putemu" ]]; then
-    check "putemu answers on 127.0.0.1:$port" "XDG_CACHE_HOME='$run/scratch' putemu log --port '$port' >/dev/null"
-  else
-    check "fixture API answers on 127.0.0.1:$port" "curl -fsS 'http://127.0.0.1:$port/__health' | grep -q verify-putio-cli"
-  fi
+  check "putemu answers on 127.0.0.1:$port" "XDG_CACHE_HOME='$run/scratch' putemu log --port '$port' >/dev/null"
   check "child env has no PUTIO_CLI_TOKEN" "! child_env '$run' | grep -q '^PUTIO_CLI_TOKEN='"
   check "config path is inside the run" "child_env '$run' | grep -q '^PUTIO_CLI_CONFIG_PATH=$run/scratch/'"
   check "every API URL is loopback" "! child_env '$run' | grep -E '^PUTIO_CLI_(API|UPLOAD|WEB_APP)' | grep -vq '=http://127.0.0.1:'"
@@ -182,6 +175,50 @@ cmd_cli() {
   echo "--- exit $code ($dir)"
   echo "--- stdout"; cat "$dir/stdout.txt"
   echo "--- stderr"; cat "$dir/stderr.txt"
+}
+
+cmd_smoke() {
+  cmd_start
+  trap cmd_stop EXIT
+  cmd_doctor
+  local evidence code pid id file
+  evidence="$(run_dir)/evidence"
+  step() {
+    local name="$1"
+    echo "checking $name" >&2
+    cmd_cli "$@" >/dev/null
+    grep -qx 0 "$evidence"/*-"$name"/exit.txt || return 1
+    cat "$evidence"/*-"$name"/stdout.txt
+  }
+
+  printf putemu-token | step login auth login --token-stdin --output json | jq -e '.authenticated' >/dev/null
+  step device auth login --profile tv --timeout-seconds 20 --output json >/dev/null &
+  pid=$!
+  for _ in {1..100}; do
+    grep -q 'auth.code.check' "$evidence/requests.jsonl" && break
+    sleep 0.1
+  done
+  grep -q 'auth.code.check' "$evidence/requests.jsonl"
+  code="$(awk '/^code: / {print $2}' "$evidence"/*-device/stderr.txt)"
+  step approve auth approve "$code" --output json >/dev/null
+  wait "$pid"
+  step status auth status --profile tv --output json | jq -e '.authenticated and .authMethod == "device"' >/dev/null
+  step whoami whoami --output json | jq -e '.auth.source == "config" and .info.username == "robin"' >/dev/null
+
+  id="$(step add transfers add --url https://example.invalid/sample.mkv --output json | jq -er '.transfers[0].id')"
+  file="$(step watch transfers watch --id "$id" --interval-seconds 1 --timeout-seconds 30 --output ndjson |
+    jq -ser --argjson id "$id" '
+      select(all(.[]; .transfer.id == $id and .timedOut == false))
+      | select(any(.[:-1][]; .transfer.status == "COMPLETING" and .transfer.percent_done == 100 and .transfer.file_id == null))
+      | last.transfer | select(.status == "COMPLETED") | .file_id')"
+  step files files list --output json | jq -e --argjson file "$file" 'any(.files[]; .id == $file)' >/dev/null
+  id="$(step fail transfers add --url 'https://fail.example/sample.mkv?reason=Source%20offline' --output json | jq -er '.transfers[0].id')"
+  step error transfers watch --id "$id" --interval-seconds 1 --timeout-seconds 20 --output json |
+    jq -e --argjson id "$id" '.timedOut == false and (.transfer | .id == $id and .status == "ERROR" and .error_message == "Source offline" and .file_id == null)' >/dev/null
+  jq -se '
+    all(.[]; .unknown == false and .unknown_options == []) and
+    ([.[].operation] | index(["auth.code.check", "auth.code.link", "auth.code.check"]) != null)
+  ' "$evidence/requests.jsonl" >/dev/null
 }
 
 cmd_pty() {
@@ -219,7 +256,7 @@ cmd_pty() {
     wait)
       local pattern="${1:?regex required}" secs="${2:-10}"
       for _ in $(seq 1 "$((secs * 10))"); do
-        tmux -L "$sock" capture-pane -p -t putio | grep -qE "$pattern" && { echo "matched: $pattern"; return 0; }
+        tmux -L "$sock" capture-pane -p -t putio | grep -E "$pattern" >/dev/null && { echo "matched: $pattern"; return 0; }
         sleep 0.1
       done
       echo "timeout after ${secs}s waiting for: $pattern" >&2
@@ -241,6 +278,10 @@ cmd_pty() {
   esac
 }
 
+redacted_config() {
+  jq 'del(.auth_token, .profiles[]?.auth_token)' "$1"
+}
+
 cmd_config() {
   local run cfg
   run="$(run_dir)"
@@ -248,7 +289,7 @@ cmd_config() {
 
   if [[ -f "$cfg" ]]; then
     echo "--- mode $(stat -f '%Lp' "$cfg" 2>/dev/null || stat -c '%a' "$cfg")"
-    cat "$cfg"
+    redacted_config "$cfg"
   else
     echo "--- no config file"
   fi
@@ -269,13 +310,16 @@ cmd_stop() {
     kill "$(cat "$run/scratch/fixture.pid")" 2>/dev/null || true
   fi
 
-  [[ -f "$run/scratch/config.json" ]] && cp "$run/scratch/config.json" "$run/evidence/final-config.json"
+  if [[ -f "$run/scratch/config.json" ]]; then
+    redacted_config "$run/scratch/config.json" >"$run/evidence/final-config.json"
+  fi
   rm -rf "$run/scratch"
   echo "stopped; evidence kept at $run/evidence"
 }
 
 case "${1:-}" in
   start) shift; cmd_start "$@" ;;
+  smoke) cmd_smoke ;;
   doctor) cmd_doctor ;;
   cli) shift; cmd_cli "$@" ;;
   pty) shift; cmd_pty "$@" ;;

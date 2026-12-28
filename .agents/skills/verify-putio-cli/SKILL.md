@@ -14,11 +14,13 @@ Every run is a **sandbox**: scratch `HOME` and config, a fixture put.io API on `
 
 Ready means `doctor` passes.
 
-For a transfer that changes over time, run `brew install putdotio/tap/putemu jq`
-and use `verify.sh start --putemu`. This run owns a separate emulator on a random
-loopback port. Sign in with `putemu-token`. `verify.sh requests` shows route
-templates and marks unknown requests. Use the default fixture for exact request
-paths, timestamps and fixed transfer states.
+Install [putemu](https://github.com/putdotio/putio-emulator) 0.11.0 or later and jq
+with `brew install putdotio/tap/putemu jq`. PTY steps also need tmux.
+Each run owns one emulator on a random loopback port.
+
+For an automated check after building, run `.agents/skills/verify-putio-cli/scripts/verify.sh smoke`.
+It starts and stops its own run, signs in, approves a pending device, reads the
+account and checks both transfer outcomes. A failed step leaves evidence.
 
 ## Doctor
 
@@ -26,11 +28,9 @@ paths, timestamps and fixed transfer states.
 
 ## Drive
 
-- `verify.sh cli <name> -- <args>` runs the binary without a TTY, the agent and script path. Stdin passes through: `printf fixture-token | verify.sh cli login -- auth login --token-stdin --output json`.
+- `verify.sh cli <name> -- <args>` runs the binary without a TTY, the agent and script path. Stdin passes through: `printf putemu-token | verify.sh cli login -- auth login --token-stdin --output json`.
 - `verify.sh pty start <name> -- <args>` runs it in a real PTY (a private tmux server per run), the human path: prompts, hidden input, loaders, terminal rendering. Then `pty wait <regex> [secs]`, `pty send <text>`, `pty key Enter`, `pty capture [label]`.
-- `verify.sh config` prints the scratch config and its file mode. `verify.sh requests` prints every request the fixture API saw.
-
-The fixture API (`scripts/fixture-api.mjs`) accepts only `fixture-token`, answers device code `VERIFY1` with the token on the second poll, and serves `account/info`, `files/list`, `transfers/7`, and `transfers/8`. Any other route returns 404 and is logged. Add a route there when a journey needs one; shape its body from the SDK schema or `src/command-paths.test.ts` fixtures.
+- `verify.sh config` prints the scratch config without tokens and its file mode. `verify.sh requests` shows route templates and flags unknown requests and options.
 
 [`features/README.md`](features/README.md) maps each user-facing feature to its journey. Drive every entry point the map lists for the feature you changed, and add or update its file when the change adds one.
 
@@ -48,11 +48,10 @@ Report the run id, the revision from `run.txt`, and the step directories that ca
 
 ## Cleanup
 
-`verify.sh stop` kills this run's tmux server and fixture PID, copies the config to `evidence/final-config.json`, and deletes `scratch/`. Evidence stays. Run it after every run, failed ones included.
+`verify.sh stop` kills this run's tmux server and emulator, saves the redacted config to `evidence/final-config.json`, and deletes `scratch/`. Evidence stays. Run it after every manual run, failed ones included.
 
 ## Gotchas
 
-- The fixture's device poll counter lives for the whole run: the second device login in one run gets the token on its first poll.
 - Never press `o` during device login and never pass `--open`: both call the OS browser opener (on a loopback URL, but still a real window on the user's desktop).
 - The sandbox proves CLI behavior against the fixture's model of put.io's contract; the live API stays unproven. Say so when you report.
 - tmux sessions are 120×40; terminal boxes wider than that wrap in captures, so match on labels.
