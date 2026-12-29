@@ -74,6 +74,9 @@ const CliFailure = Schema.Struct({
 
 const root = process.cwd();
 const artifactsDir = join(root, ".artifacts");
+const reportPath = join(artifactsDir, "smoke-packed-install.json");
+
+rmSync(reportPath, { force: true });
 
 const checkout = decodeManifest(JSON.parse(readFileSync(join(root, "package.json"), "utf8")));
 
@@ -742,7 +745,7 @@ const selectArchive = (installDir: string) => {
       throw new Error("Expected `pnpm pack` to produce one tarball.");
     }
 
-    return join(installDir, files[0]);
+    return { tarball: join(installDir, files[0]), expectedVersion: checkout.version };
   }
 
   const [flag, ...paths] = args;
@@ -763,7 +766,7 @@ const selectArchive = (installDir: string) => {
     throw new Error("Pass exactly one CLI tarball to test:archive.");
   }
 
-  return resolve(file);
+  return { tarball: resolve(file), expectedVersion: process.env.VERSION ?? checkout.version };
 };
 
 let primaryError: unknown;
@@ -773,7 +776,7 @@ try {
   installDir = mkdtempSync(join(tmpdir(), "putio-cli-install-"));
   createdInstallDir = installDir;
   configPath = join(installDir, "putio-config.json");
-  const tarball = selectArchive(installDir);
+  const { tarball, expectedVersion } = selectArchive(installDir);
 
   execFileSync("npm", ["install", "--ignore-scripts", "--no-package-lock", "--no-save", tarball], {
     cwd: installDir,
@@ -793,7 +796,6 @@ try {
   );
 
   const expectedEffectVersion = installed.dependencies.effect;
-  const expectedVersion = process.env.VERSION ?? checkout.version;
   assert(installed.version === expectedVersion, `Expected CLI package version ${expectedVersion}.`);
 
   const decodeCommand = Schema.decodeUnknownSync(
@@ -926,7 +928,7 @@ try {
   );
 
   writeFileSync(
-    join(artifactsDir, "smoke-packed-install.json"),
+    reportPath,
     `${JSON.stringify(
       {
         proofs: [
