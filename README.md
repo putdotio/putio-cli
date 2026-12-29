@@ -157,6 +157,10 @@ commands.
   `PUTIO_CLI_UPLOAD_BASE_URL`; without it, uploads refuse rather than send that
   token to upload.put.io.
 
+If `Configuration error` names a file, repair it and retry. To start over,
+move it aside and run `putio auth login`. Keep the backup private: it can
+contain tokens. A fresh config also resets profiles and telemetry preferences.
+
 `--output ndjson` waits for each stdout write before fetching the next page, so
 a slow reader applies backpressure.
 

@@ -42,6 +42,7 @@ type CliRuntimeConfig = Schema.Schema.Type<typeof CliRuntimeConfigSchema>;
 
 export class CliConfigError extends Data.TaggedError("CliConfigError")<{
   readonly message: string;
+  readonly configPath?: string;
   readonly cause?: unknown;
 }> {}
 

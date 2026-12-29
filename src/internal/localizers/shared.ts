@@ -266,9 +266,21 @@ const configLocalizer: MatchConditionLocalizer<unknown> = {
       type: "instruction",
       description: getNestedErrorMessage(error) ?? translate("cli.error.config.message"),
     },
-    meta: {
-      hints: [translate("cli.error.config.envHint"), translate("cli.error.config.configHint")],
-    },
+    meta:
+      isPlainRecord(error) && Predicate.isTagged(error, "CliConfigError") && "configPath" in error
+        ? {
+            recoveryInstruction: translate("cli.error.config.repairHint"),
+            hints: [
+              translate("cli.error.config.repairHint"),
+              translate("cli.error.config.resetHint"),
+            ],
+          }
+        : {
+            hints: [
+              translate("cli.error.config.envHint"),
+              translate("cli.error.config.configHint"),
+            ],
+          },
   }),
 };
 

@@ -57,5 +57,6 @@ Headless rules:
 - `PUTIO_CLI_TOKEN` skips the browser flow and overrides persisted config and profiles.
 - `PUTIO_CLI_PROFILE=automation` selects a persisted profile without `--profile`.
 - `PUTIO_CLI_CONFIG_PATH` isolates config for automation or tests.
+- If `Configuration error` names a file, ask the user to repair it. Never print the file or reset it without approval. Moving it aside and running `putio auth login` starts fresh without the saved profiles or telemetry preference.
 - Without a selected profile, the CLI uses the default profile, then the legacy single-token config.
 - Treat approval codes and URLs as sensitive.

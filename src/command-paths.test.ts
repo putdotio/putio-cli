@@ -275,6 +275,38 @@ const anonymousLogin = (args: ReadonlyArray<string>, options: Parameters<typeof 
   });
 
 describe("auth", () => {
+  it.each([
+    ["invalid JSON", "{private", "not valid JSON"],
+    ["invalid schema", '{"api_base_url":"","auth_token":"private"}', "expected schema"],
+    [
+      "invalid default",
+      '{"api_base_url":"https://example.org","default_profile":"private/name"}',
+      "profile name",
+    ],
+    [
+      "invalid profile",
+      '{"api_base_url":"https://example.org","profiles":{"private/name":{}}}',
+      "profile name",
+    ],
+  ])("explains how to recover from %s in the config file", async (_, configContents, reason) => {
+    const run = await runPutio(api, ["whoami", "--output", "json"], {
+      configContents,
+      env: { PUTIO_CLI_TOKEN: undefined },
+    });
+
+    expect(run.exitCode).toBe(1);
+    expect(stderrJson(run).error).toMatchObject({
+      title: "Configuration error",
+      message: expect.stringContaining(run.configPath),
+      recoverySuggestion: { description: expect.stringContaining("Repair") },
+      hints: [expect.stringContaining("Repair"), expect.stringContaining("putio auth login")],
+    });
+    expect(run.stderr).toContain(reason);
+    expect(run.stderr.replaceAll(run.configPath, "")).not.toContain("private");
+    expect(run.crashReports).toEqual([]);
+    expect(api.requests).toEqual([]);
+  });
+
   it("reports an invalid API base URL as a configuration error", async () => {
     const run = await runPutio(api, ["whoami", "--output", "json"], {
       env: { PUTIO_CLI_API_BASE_URL: "not-a-url" },

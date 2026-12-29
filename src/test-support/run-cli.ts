@@ -223,7 +223,7 @@ const scriptedTerminalLayer = (typed: string, displayed: Array<string>) =>
   );
 
 export type CliRun = {
-  /** The persisted config after the run, parsed; undefined when no file exists. */
+  /** Parsed config, unchanged malformed fixture text, or undefined when absent. */
   readonly config: unknown;
   readonly configPath: string;
   readonly crashReports: ReadonlyArray<CrashKind>;
@@ -348,7 +348,17 @@ export const runPutio = async (
     );
 
     const config = await readFile(configPath, "utf8").then(
-      (contents) => parseJson(contents),
+      (contents) => {
+        try {
+          return parseJson(contents);
+        } catch (error) {
+          if (contents === options.configContents) {
+            return contents;
+          }
+
+          throw error;
+        }
+      },
       () => undefined,
     );
 
