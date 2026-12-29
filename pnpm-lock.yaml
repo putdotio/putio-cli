@@ -224,14 +224,14 @@ importers:
         specifier: 4.2.2
         version: 4.2.2(effect@4.2.2)(vitest@5.1.2)
       '@putdotio/sdk':
-        specifier: 19.2.2
-        version: 19.2.2(effect@4.2.2)
+        specifier: 19.2.4
+        version: 19.2.4(effect@4.2.2)
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.12
       '@uinaf/agent-plugin-stuff':
-        specifier: 5.1.4
-        version: 5.1.4
+        specifier: 5.1.5
+        version: 5.1.5
       '@uinaf/oxlint-config':
         specifier: 3.0.0
         version: 3.0.0(oxlint@1.99.0(vite-plus@1.12.0(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1)))(tsrs@7.1.0)(vite-plus@1.12.0(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1))
@@ -245,8 +245,8 @@ importers:
         specifier: 5.0.1
         version: 5.0.1
       knip:
-        specifier: 6.58.0
-        version: 6.58.0
+        specifier: 6.59.0
+        version: 6.59.0
       postject:
         specifier: ^1.0.0-alpha.6
         version: 1.0.0-alpha.6
@@ -1067,8 +1067,8 @@ packages:
   '@polka/url@1.0.0-next.29':
     resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
 
-  '@putdotio/sdk@19.2.2':
-    resolution: {integrity: sha512-6qRl87yd2cp/ftSl9myNISDG/ztIsTpmLUQy3G/buYJu9mDWvuELwQlT5tFup1axYAEXgw+0SBVONOt4NagoSw==}
+  '@putdotio/sdk@19.2.4':
+    resolution: {integrity: sha512-Or3G0gHpoMDclRIXkaPXtIpsmwFtq7mupk2kI/Pde15M3SyZEMC/u6pgZmHY/ZRru0bifo6wqTeRBndVU8pyNg==}
     engines: {node: '>=24.19.0'}
     peerDependencies:
       effect: ^4.2.0
@@ -1329,8 +1329,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@uinaf/agent-plugin-stuff@5.1.4':
-    resolution: {integrity: sha512-esQSbPW2GqO8FDXWbZcPSQlXDFYSXJ5kRWsFwLKR7jLYWE4HrIiHvL0uuLXm5qtsU794zotGFvPUIlAL4mrYwA==}
+  '@uinaf/agent-plugin-stuff@5.1.5':
+    resolution: {integrity: sha512-dGnk/VXcDnZrH8HCwVkd1A3NJ/54NfyJAfEDZgYEOqHUhBFWx0naelzpYjzxulLu3Myy6EjCeWpRoz/40OhuUw==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -1689,8 +1689,8 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  knip@6.58.0:
-    resolution: {integrity: sha512-8nsR2coSp3AS4uFclRFVX5DOAS3Fi9SFhPUj3ztW2M+xKzfVP7xXqx9drWlcOFj9hLACQt6rhVtmcjCiiGIHpg==}
+  knip@6.59.0:
+    resolution: {integrity: sha512-go++yOJs8hIFiCAz/XqazSyreUFOhv/daDOVhSqv6eL3P0ZI6iSHqRq7NneMVmuflP3HnZoOlCGoR++1ZzE9qw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
@@ -2511,7 +2511,7 @@ snapshots:
 
   '@polka/url@1.0.0-next.29': {}
 
-  '@putdotio/sdk@19.2.2(effect@4.2.2)':
+  '@putdotio/sdk@19.2.4(effect@4.2.2)':
     dependencies:
       effect: 4.2.2
 
@@ -2667,7 +2667,7 @@ snapshots:
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
-  '@uinaf/agent-plugin-stuff@5.1.4': {}
+  '@uinaf/agent-plugin-stuff@5.1.5': {}
 
   '@uinaf/oxlint-config@3.0.0(oxlint@1.99.0(vite-plus@1.12.0(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1)))(tsrs@7.1.0)(vite-plus@1.12.0(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1))':
     dependencies:
@@ -2963,7 +2963,7 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  knip@6.58.0:
+  knip@6.59.0:
     dependencies:
       formatly: 0.14.0
       get-tsconfig: 4.14.8
