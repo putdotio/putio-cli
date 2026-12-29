@@ -281,12 +281,12 @@ describe("auth", () => {
     [
       "invalid default",
       '{"api_base_url":"https://example.org","default_profile":"private/name"}',
-      "profile name",
+      "profile name in `default_profile`",
     ],
     [
       "invalid profile",
       '{"api_base_url":"https://example.org","profiles":{"private/name":{}}}',
-      "profile name",
+      "profile name in `profiles`",
     ],
   ])("explains how to recover from %s in the config file", async (_, configContents, reason) => {
     const run = await runPutio(api, ["whoami", "--output", "json"], {

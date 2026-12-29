@@ -181,10 +181,15 @@ export const validateAuthProfileName = (
 const validateOptionalProfileName = (profile: string | undefined) =>
   profile === undefined ? Effect.undefined : validateAuthProfileName(profile);
 
-const findInvalidProfileName = (state: PutioCliConfig) =>
-  [state.default_profile, ...Object.keys(state.profiles ?? {})].find(
-    (name) => name !== undefined && Option.isNone(parseAuthProfileName(name)),
-  );
+const isInvalidProfileName = (name: string) => Option.isNone(parseAuthProfileName(name));
+
+const invalidProfileField = (state: PutioCliConfig) => {
+  if (state.default_profile !== undefined && isInvalidProfileName(state.default_profile)) {
+    return "default_profile";
+  }
+
+  return Object.keys(state.profiles ?? {}).some(isInvalidProfileName) ? "profiles" : undefined;
+};
 
 export const parsePersistedConfig = (raw: string): Result.Result<PutioCliConfig, AuthStateError> =>
   Result.flatMap(
@@ -199,13 +204,13 @@ export const parsePersistedConfig = (raw: string): Result.Result<PutioCliConfig,
         }),
     ),
     (state) => {
-      const invalidProfile = findInvalidProfileName(state);
+      const field = invalidProfileField(state);
 
-      return invalidProfile === undefined
+      return field === undefined
         ? Result.succeed(state)
         : Result.fail(
             new AuthStateError({
-              message: `Invalid stored profile name. ${AUTH_PROFILE_NAME_DESCRIPTION}`,
+              message: `Invalid profile name in \`${field}\`. ${AUTH_PROFILE_NAME_DESCRIPTION}`,
             }),
           );
     },
