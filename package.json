@@ -41,6 +41,7 @@
     "skills:lint": "skillcheck lint && skillcheck lint --root .agents",
     "smoke:pack": "node ./scripts/smoke-packed-install.mts",
     "test": "vp test",
+    "test:archive": "node ./scripts/smoke-packed-install.mts --archive",
     "verify:sea": "node ./scripts/verify-sea.mjs",
     "verify": "node ./scripts/check-architecture.mts && knip && effect-tsgo vp check . && vp run skills:lint && vp run smoke:pack && vp test run --coverage"
   },

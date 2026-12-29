@@ -1,9 +1,17 @@
 import { execFile as execFileCallback, execFileSync, spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
 
@@ -52,9 +60,13 @@ const NpmPackageInventory = Schema.Array(
   }),
 );
 
-const RootPackageManifest = Schema.Struct({
-  dependencies: Schema.Struct({ effect: Schema.String }),
-});
+const decodeManifest = Schema.decodeUnknownSync(
+  Schema.Struct({
+    name: Schema.Literal("@putdotio/cli"),
+    version: Schema.NonEmptyString,
+    dependencies: Schema.Struct({ effect: Schema.String }),
+  }),
+);
 
 const CliFailure = Schema.Struct({
   error: Schema.Struct({ message: Schema.String }),
@@ -63,9 +75,7 @@ const CliFailure = Schema.Struct({
 const root = process.cwd();
 const artifactsDir = join(root, ".artifacts");
 
-const expectedEffectVersion = Schema.decodeUnknownSync(RootPackageManifest)(
-  JSON.parse(readFileSync(join(root, "package.json"), "utf8")),
-).dependencies.effect;
+const checkout = decodeManifest(JSON.parse(readFileSync(join(root, "package.json"), "utf8")));
 
 let installDir: string;
 let configPath: string;
@@ -720,6 +730,44 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, handler);
 }
 
+const selectArchive = () => {
+  const args = process.argv.slice(2);
+
+  if (args.length === 0) {
+    rmSync(artifactsDir, { force: true, recursive: true });
+    run("pnpm", ["pack", "--pack-destination", artifactsDir]);
+    const files = readdirSync(artifactsDir).filter((file) => file.endsWith(".tgz"));
+
+    if (files.length !== 1 || !files[0]) {
+      throw new Error("Expected `pnpm pack` to produce one tarball.");
+    }
+
+    return join(artifactsDir, files[0]);
+  }
+
+  const [flag, ...paths] = args;
+
+  if (paths[0] === "--") {
+    paths.shift();
+  }
+
+  const [file] = paths;
+
+  if (
+    flag !== "--archive" ||
+    paths.length !== 1 ||
+    !file ||
+    !file.endsWith(".tgz") ||
+    !statSync(file).isFile()
+  ) {
+    throw new Error("Pass exactly one CLI tarball to test:archive.");
+  }
+
+  mkdirSync(artifactsDir, { recursive: true });
+
+  return resolve(file);
+};
+
 let primaryError: unknown;
 let cleanupError: unknown;
 
@@ -727,31 +775,32 @@ try {
   installDir = mkdtempSync(join(tmpdir(), "putio-cli-install-"));
   createdInstallDir = installDir;
   configPath = join(installDir, "putio-config.json");
-  rmSync(artifactsDir, { force: true, recursive: true });
-  run("pnpm", ["pack", "--pack-destination", artifactsDir]);
+  const tarball = selectArchive();
 
-  const tarball = readdirSync(artifactsDir).find((file) => file.endsWith(".tgz"));
-
-  if (!tarball) {
-    throw new Error("Expected `pnpm pack` to produce a tarball.");
-  }
-
-  execFileSync(
-    "npm",
-    ["install", "--no-package-lock", "--no-save", resolve(artifactsDir, tarball)],
-    {
-      cwd: installDir,
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        npm_config_cache: join(installDir, "npm-cache"),
-      },
-      stdio: "pipe",
-      timeout: commandTimeoutMs,
+  execFileSync("npm", ["install", "--ignore-scripts", "--no-package-lock", "--no-save", tarball], {
+    cwd: installDir,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      npm_config_cache: join(installDir, "npm-cache"),
     },
-  );
+    stdio: "pipe",
+    timeout: commandTimeoutMs,
+  });
 
   const binaryPath = join(installDir, "node_modules", ".bin", "putio");
+
+  const installed = decodeManifest(
+    JSON.parse(readFileSync(join(installDir, "node_modules/@putdotio/cli/package.json"), "utf8")),
+  );
+
+  const expectedEffectVersion = installed.dependencies.effect;
+  const expectedVersion = process.env.VERSION ?? checkout.version;
+  assert(installed.version === expectedVersion, `Expected CLI package version ${expectedVersion}.`);
+
+  const decodeCommand = Schema.decodeUnknownSync(
+    Schema.Struct({ binary: Schema.Literal("putio"), version: Schema.Literal(expectedVersion) }),
+  );
 
   const versionOutput = execFileSync(binaryPath, ["version"], {
     cwd: installDir,
@@ -760,7 +809,7 @@ try {
     timeout: commandTimeoutMs,
   });
 
-  JSON.parse(versionOutput);
+  decodeCommand(JSON.parse(versionOutput));
 
   const describeOutput = execFileSync(binaryPath, ["describe"], {
     cwd: installDir,
@@ -769,7 +818,7 @@ try {
     timeout: commandTimeoutMs,
   });
 
-  JSON.parse(describeOutput);
+  decodeCommand(JSON.parse(describeOutput));
   smokeAuthProfiles(binaryPath);
 
   const effectInventory = Schema.decodeUnknownSync(NpmPackageInventory)(
@@ -899,7 +948,7 @@ try {
           "invalid-config-failure",
         ],
         status: "passed",
-        tarball,
+        tarball: basename(tarball),
       },
       null,
       2,

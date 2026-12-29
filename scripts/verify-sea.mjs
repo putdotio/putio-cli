@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const platform = process.platform;
@@ -18,9 +19,13 @@ const run = (args) =>
     stdio: "pipe",
   });
 
-JSON.parse(run(["version"]));
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
-JSON.parse(run(["describe"]));
+for (const command of ["version", "describe"]) {
+  const result = JSON.parse(run([command]));
+  assert.equal(result.binary, "putio");
+  assert.equal(result.version, version);
+}
 
 JSON.parse(
   run(["transfers", "cancel", "--json", '{"ids":[12,18]}', "--dry-run", "--output", "json"]),
