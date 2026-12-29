@@ -7,17 +7,11 @@ on:
     branches:
       - main
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: Existing stable tag to resume or reconcile, for example v1.5.1; leave empty to only verify and scan full history
-        required: false
-        type: string
 
 # Pull request runs cancel superseded runs. Push and dispatch runs share one
 # group so release jobs never overlap, and queue every pending run instead of
 # replacing it, so each pushed range is scanned. GitHub rejects `queue: max`
-# with `cancel-in-progress: true`, so both follow the event. Backfill Release
-# Assets joins the main group by name; keep the two in step.
+# with `cancel-in-progress: true`, so both follow the event.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -132,450 +126,229 @@ jobs:
       - name: Verify SEA binary
         run: vp run verify:sea
 
-  release:
-    if: >-
-      ${{
-        github.ref == 'refs/heads/main' &&
-        (
-          (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') ||
-          (github.event_name == 'push' && !contains(github.event.head_commit.message, '[skip ci]'))
-        )
-      }}
-    name: Release CLI
-    needs:
-      - verify
-      - verify-engines-minimum
-      - verify-windows-sea
-    runs-on: ubuntu-latest # npm Trusted Publishing rejects self-hosted runners
+  plan:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [verify, verify-engines-minimum, verify-windows-sea]
+    permissions:
+      contents: read
+    uses: uinaf/.github/.github/workflows/plan-track.yml@de91f82ca8770a9c343aa075d288ddf077b9b587 # v6.4.1
+
+  package:
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
-    env:
-      PUTIO_CLI_REQUIRE_SENTRY_DSN: "true"
-      PUTIO_CLI_SENTRY_DSN: ${{ vars.PUTIO_CLI_SENTRY_DSN }}
-    environment:
-      name: release
-      deployment: false
     permissions:
       contents: read
-      id-token: write
+    environment: &release
+      name: release
+      deployment: false
+    env: &build
+      PUTIO_CLI_REQUIRE_SENTRY_DSN: "true"
+      PUTIO_CLI_SENTRY_DSN: ${{ vars.PUTIO_CLI_SENTRY_DSN }}
+      VERSION: ${{ needs.plan.outputs.version }}
     outputs:
-      release_state: ${{ steps.release-target.outputs.state }}
-      release_tag: ${{ steps.release-target.outputs.tag }}
-      release_version: ${{ steps.release-target.outputs.version }}
-
+      id: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.pack.outputs.digest }}
     steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          repository: uinaf/.github
+          ref: de91f82ca8770a9c343aa075d288ddf077b9b587 # v6.4.1
+          path: tools
+          sparse-checkout: release
           persist-credentials: false
-
-      - name: Validate requested release tag
-        if: github.event_name == 'workflow_dispatch'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: project
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.15.1"
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.plan.outputs.notes-id }}
+          merge-multiple: true
+      - run: node tools/release/track-policy.ts
         env:
+          EXPECTED_POLICY: ${{ needs.plan.outputs.policy }}
           GH_TOKEN: ${{ github.token }}
-          REQUESTED_RELEASE_TAG: ${{ inputs.release_tag }}
-        run: |
-          set -euo pipefail
-          tag="$REQUESTED_RELEASE_TAG"
-          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "unsupported release tag: $tag" >&2
-            exit 1
-          fi
-          if ! git merge-base --is-ancestor "refs/tags/$tag" HEAD; then
-            echo "release tag is not on main: $tag" >&2
-            exit 1
-          fi
-
-          # The Homebrew job writes this tag to the tap, so only the newest
-          # stable release or a newer draft may pass.
-          newest="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases -L1 --json tagName --jq '.[0].tagName // empty')"
-          if [[ -n "$newest" && "$tag" != "$newest" && "$(printf '%s\n' "$newest" "$tag" | sort -V | tail -n1)" != "$tag" ]]; then
-            echo "release tag $tag is older than the newest stable release $newest" >&2
-            exit 1
-          fi
-
-      - name: Create release bot token
-        id: release-bot
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
-      - name: Resolve release bot identity
-        id: release-bot-identity
-        shell: bash
+          package_json_file: project/package.json
+          standalone: true
+      - run: pnpm install --frozen-lockfile
+        working-directory: project
+      - id: pack
+        run: node --experimental-import-meta-resolve tools/release/package.ts
         env:
-          GH_TOKEN: ${{ steps.release-bot.outputs.token }}
-          APP_SLUG: ${{ steps.release-bot.outputs.app-slug }}
-        run: |
-          set -euo pipefail
-          user_id="$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)"
-          if [[ ! "$user_id" =~ ^[0-9]+$ ]]; then
-            echo "failed to resolve numeric bot user id for ${APP_SLUG}[bot]" >&2
-            exit 1
-          fi
-          echo "user_id=${user_id}" >> "$GITHUB_OUTPUT"
-
-      - name: Set up Vite+
-        uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
+          PREVIOUS: ${{ needs.plan.outputs.previous }}
+          NOTES_DIGEST: ${{ needs.plan.outputs.notes-digest }}
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          node-version-file: ".node-version"
-          cache: false # credentialed job: never share a dependency cache with pull requests
+          name: tested-${{ github.run_attempt }}
+          path: package.tgz
+          if-no-files-found: error
 
-      - name: Build package
-        if: github.event_name != 'workflow_dispatch'
-        run: vp run build
-
-      - name: Configure release bot remote
-        if: github.event_name != 'workflow_dispatch'
-        run: git remote set-url origin "https://x-access-token:${RELEASE_BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-        env:
-          RELEASE_BOT_TOKEN: ${{ steps.release-bot.outputs.token }}
-
-      - name: Release package
-        if: github.event_name != 'workflow_dispatch'
-        id: semantic
-        uses: cycjimmy/semantic-release-action@ad51787758d9654d5a75150a89a6fa9b3ccef95e # v8.1.4
-        with:
-          extra_plugins: |
-            @semantic-release/commit-analyzer@13.0.1
-            @semantic-release/release-notes-generator@14.1.1
-            @semantic-release/npm@13.1.5
-            @semantic-release/github@12.0.8
-            @semantic-release/git@10.0.1
-            conventional-changelog-conventionalcommits@9.3.1
-        env:
-          GITHUB_TOKEN: ${{ steps.release-bot.outputs.token }}
-          GIT_AUTHOR_NAME: ${{ steps.release-bot.outputs.app-slug }}[bot]
-          GIT_AUTHOR_EMAIL: ${{ steps.release-bot-identity.outputs.user_id }}+${{ steps.release-bot.outputs.app-slug }}[bot]@users.noreply.github.com
-          GIT_COMMITTER_NAME: ${{ steps.release-bot.outputs.app-slug }}[bot]
-          GIT_COMMITTER_EMAIL: ${{ steps.release-bot-identity.outputs.user_id }}+${{ steps.release-bot.outputs.app-slug }}[bot]@users.noreply.github.com
-
-      - name: Resolve exact release target
-        id: release-target
-        env:
-          GH_TOKEN: ${{ steps.release-bot.outputs.token }}
-          NEW_RELEASE_TAG: ${{ steps.semantic.outputs.new_release_git_tag }}
-          REQUESTED_RELEASE_TAG: ${{ inputs.release_tag }}
-        run: |
-          set -euo pipefail
-          git fetch origin main --tags --force
-
-          tag="${REQUESTED_RELEASE_TAG:-$NEW_RELEASE_TAG}"
-          if [[ -z "$tag" ]]; then
-            echo "state=absent" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "unsupported release tag: $tag" >&2
-            exit 1
-          fi
-          if ! git merge-base --is-ancestor "$tag" origin/main; then
-            echo "release tag is not on origin/main: $tag" >&2
-            exit 1
-          fi
-
-          release="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,tagName)"
-
-          if [[ "$(jq -r .tagName <<<"$release")" != "$tag" ]]; then
-            echo "release lookup returned the wrong tag" >&2
-            exit 1
-          fi
-          if [[ "$(jq -r .isPrerelease <<<"$release")" != "false" ]]; then
-            echo "stable release tag resolved to a prerelease: $tag" >&2
-            exit 1
-          fi
-
-          state="$([[ "$(jq -r .isDraft <<<"$release")" == "true" ]] && echo draft || echo published)"
-          {
-            echo "tag=$tag"
-            echo "version=${tag#v}"
-            echo "state=$state"
-          } >> "$GITHUB_OUTPUT"
-
-  build-unix-binaries:
-    if: needs.release.outputs.release_state == 'draft'
-    name: Build ${{ matrix.os }} release assets
-    needs:
-      - release
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    env:
-      PUTIO_CLI_REQUIRE_SENTRY_DSN: "true"
-      PUTIO_CLI_SENTRY_DSN: ${{ vars.PUTIO_CLI_SENTRY_DSN }}
-    environment:
-      name: release
-      deployment: false
-    permissions:
-      contents: read
+  native:
+    needs: plan
+    if: needs.plan.outputs.version != ''
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-24.04
-            asset_os: linux
-            asset_arch: amd64
-          - os: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
-            asset_os: darwin
-            asset_arch: arm64
-
+          - runner: ubuntu-24.04
+            target: linux-amd64
+          - runner: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
+            target: darwin-arm64
+          - runner: windows-2025
+            target: windows-amd64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    environment: *release
+    env: *build
+    outputs:
+      linux: ${{ steps.linux.outputs.artifact-id }}
+      darwin: ${{ steps.darwin.outputs.artifact-id }}
+      windows: ${{ steps.windows.outputs.artifact-id }}
     steps:
-      - name: Create release bot token
-        id: release-bot
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
-          permission-contents: write
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          ref: ${{ needs.release.outputs.release_tag }}
           persist-credentials: false
-
-      - name: Set up Vite+
-        uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
+      - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
         with:
           node-version-file: ".node-version"
-          cache: false # credentialed job: never share a dependency cache with pull requests
-
-      - name: Build SEA binary
-        run: vp run build:sea
-
-      - name: Verify SEA binary
-        run: vp run verify:sea
-
-      - name: Package release assets
+          cache: false
+      - run: npm pkg set "version=$VERSION"
+        shell: bash
+      - run: vp run build:sea
+      - run: vp run verify:sea
+      - if: runner.os != 'Windows'
         env:
-          RELEASE_VERSION: ${{ needs.release.outputs.release_version }}
-          TARGET: ${{ matrix.asset_os }}-${{ matrix.asset_arch }}
+          TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
           mkdir -p .artifacts/release
           cd .artifacts/release
-          asset="putio-cli-${RELEASE_VERSION}-${TARGET}.tar.gz"
+          asset="putio-cli-${VERSION}-${TARGET}.tar.gz"
           tar -czf "$asset" -C ../sea putio
           shasum -a 256 "$asset" > "$asset.sha256"
-
-      - name: List packaged release assets
-        run: ls -l .artifacts/release
-
-      - name: Upload binary assets to the GitHub release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ steps.release-bot.outputs.token }}
-          RELEASE_TAG: ${{ needs.release.outputs.release_tag }}
-        run: gh release upload "$RELEASE_TAG" .artifacts/release/* --repo "$GITHUB_REPOSITORY" --clobber
-
-  build-windows-binary:
-    if: needs.release.outputs.release_state == 'draft'
-    name: Build Windows release assets
-    needs:
-      - release
-    runs-on: windows-2025
-    timeout-minutes: 30
-    env:
-      PUTIO_CLI_REQUIRE_SENTRY_DSN: "true"
-      PUTIO_CLI_SENTRY_DSN: ${{ vars.PUTIO_CLI_SENTRY_DSN }}
-    environment:
-      name: release
-      deployment: false
-    permissions:
-      contents: read
-
-    steps:
-      - name: Create release bot token
-        id: release-bot
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-        with:
-          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
-          permission-contents: write
-      - name: Preserve LF patch files
+      - if: runner.os == 'Windows'
         shell: pwsh
-        run: git config --global core.autocrlf false
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          ref: ${{ needs.release.outputs.release_tag }}
-          persist-credentials: false
-
-      - name: Set up Vite+
-        uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
-        with:
-          node-version-file: ".node-version"
-          cache: false # credentialed job: never share a dependency cache with pull requests
-
-      - name: Build SEA binary
-        run: vp run build:sea
-
-      - name: Verify SEA binary
-        run: vp run verify:sea
-
-      - name: Package release assets
-        shell: pwsh
-        env:
-          RELEASE_VERSION: ${{ needs.release.outputs.release_version }}
         run: |
-          $version = $env:RELEASE_VERSION
-          $assetBase = "putio-cli-$version-windows-amd64"
-          $releaseDir = ".artifacts/release"
-          New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
-          $binaryPath = ".artifacts/sea/putio.exe"
-          Compress-Archive -Path $binaryPath -DestinationPath "$releaseDir/$assetBase.zip" -Force
-          $assetPath = "$releaseDir/$assetBase.zip"
-          $hash = (Get-FileHash -Algorithm SHA256 $assetPath).Hash.ToLower()
-          "$hash  $(Split-Path $assetPath -Leaf)" | Out-File "$assetPath.sha256" -Encoding ascii -NoNewline
-
-      - name: List packaged release assets
-        shell: pwsh
-        run: Get-ChildItem .artifacts/release
-
-      - name: Upload binary assets to the GitHub release
+          $asset = "putio-cli-$env:VERSION-windows-amd64.zip"
+          New-Item -ItemType Directory -Force -Path .artifacts/release | Out-Null
+          Set-Location .artifacts/release
+          Compress-Archive -Path ../sea/putio.exe -DestinationPath $asset
+          $hash = (Get-FileHash -Algorithm SHA256 $asset).Hash.ToLower()
+          "$hash  $asset" | Out-File "$asset.sha256" -Encoding ascii -NoNewline
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-${{ matrix.target }}-${{ github.run_attempt }}
+          path: .artifacts/release/*
+          if-no-files-found: error
+      - id: linux
+        if: runner.os == 'Linux'
         shell: bash
-        env:
-          GH_TOKEN: ${{ steps.release-bot.outputs.token }}
-          RELEASE_TAG: ${{ needs.release.outputs.release_tag }}
-        run: gh release upload "$RELEASE_TAG" .artifacts/release/* --repo "$GITHUB_REPOSITORY" --clobber
+        run: &record echo "artifact-id=$ID" >> "$GITHUB_OUTPUT"
+        env: &artifact
+          ID: ${{ steps.upload.outputs.artifact-id }}
+      - id: darwin
+        if: runner.os == 'macOS'
+        shell: bash
+        run: *record
+        env: *artifact
+      - id: windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: *record
+        env: *artifact
 
-  finalize-release:
-    if: >-
-      ${{
-        !cancelled() &&
-        needs.release.result == 'success' &&
-        needs.release.outputs.release_state != 'absent' &&
-        (
-          needs.release.outputs.release_state == 'published' ||
-          (
-            needs.release.outputs.release_state == 'draft' &&
-            needs.build-unix-binaries.result == 'success' &&
-            needs.build-windows-binary.result == 'success'
-          )
-        )
-      }}
-    name: Verify and publish GitHub release
-    needs:
-      - release
-      - build-unix-binaries
-      - build-windows-binary
-    runs-on: ubuntu-26.04-arm
+  attest:
+    needs: [native, package]
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
-    environment:
-      name: release
-      deployment: false
     permissions:
-      contents: read
+      actions: read
+      id-token: write
+      attestations: write
     outputs:
-      release_ready: ${{ steps.finalized.outputs.ready }}
-
+      id: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - name: Create release bot token
-        id: release-bot
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      - env:
+          IDS: ${{ needs.native.outputs.linux }},${{ needs.native.outputs.darwin }},${{ needs.native.outputs.windows }},${{ needs.package.outputs.id }}
+        run: '[[ "$IDS" =~ ^[1-9][0-9]*(,[1-9][0-9]*){3}$ ]]'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
-          permission-contents: write
+          artifact-ids: ${{ needs.native.outputs.linux }},${{ needs.native.outputs.darwin }},${{ needs.native.outputs.windows }}
+          path: binaries
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.package.outputs.id }}
+          merge-multiple: true
+          path: tested
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            binaries/*
+            tested/package.tgz
+          create-storage-record: false
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binaries-${{ github.run_attempt }}
+          path: binaries/*
+          if-no-files-found: error
 
-      - name: Verify asset manifest and finalize release
-        id: finalized
-        env:
-          GH_TOKEN: ${{ steps.release-bot.outputs.token }}
-          RELEASE_TAG: ${{ needs.release.outputs.release_tag }}
-          RELEASE_VERSION: ${{ needs.release.outputs.release_version }}
-        run: |
-          set -euo pipefail
-          release="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets,isDraft,isPrerelease)"
-          [[ "$(jq -r .isPrerelease <<<"$release")" == "false" ]]
-          expected="$(printf '%s\n' \
-            "putio-cli-${RELEASE_VERSION}-darwin-arm64.tar.gz" \
-            "putio-cli-${RELEASE_VERSION}-darwin-arm64.tar.gz.sha256" \
-            "putio-cli-${RELEASE_VERSION}-linux-amd64.tar.gz" \
-            "putio-cli-${RELEASE_VERSION}-linux-amd64.tar.gz.sha256" \
-            "putio-cli-${RELEASE_VERSION}-windows-amd64.zip" \
-            "putio-cli-${RELEASE_VERSION}-windows-amd64.zip.sha256" | sort)"
-          actual="$(jq -r '.assets[].name' <<<"$release" | sort)"
-          diff -u <(printf '%s\n' "$expected") <(printf '%s\n' "$actual")
-          if [[ "$(jq -r .isDraft <<<"$release")" == "true" ]]; then
-            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
-          fi
-          echo "ready=true" >> "$GITHUB_OUTPUT"
+  publish:
+    needs: [plan, attest]
+    permissions:
+      actions: read
+      attestations: read
+      contents: write
+    uses: uinaf/.github/.github/workflows/publish-track.yml@de91f82ca8770a9c343aa075d288ddf077b9b587 # v6.4.1
+    with:
+      policy: ${{ needs.plan.outputs.policy }}
+      notes-id: ${{ needs.plan.outputs.notes-id }}
+      binding: ${{ needs.plan.outputs.binding }}
+      artifact-id: ${{ needs.attest.outputs.id }}
 
-  update-homebrew-tap:
-    if: needs.finalize-release.outputs.release_ready == 'true'
-    name: Update Homebrew tap
-    needs:
-      - release
-      - finalize-release
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    environment:
-      name: release
-      deployment: false
+  release:
+    needs: [plan, package, publish]
+    if: needs.publish.outputs.state == 'complete' && needs.publish.outputs.inspected-binding == needs.plan.outputs.binding
+    permissions:
+      contents: write
+      attestations: read
+      id-token: write
+    uses: uinaf/.github/.github/workflows/publish-npm.yml@de91f82ca8770a9c343aa075d288ddf077b9b587 # v6.4.1
+    with:
+      track-policy: ${{ needs.plan.outputs.policy }}
+      notes-id: ${{ needs.plan.outputs.notes-id }}
+      binding: ${{ needs.publish.outputs.inspected-binding }}
+      previous: ${{ needs.plan.outputs.previous }}
+      version: ${{ needs.plan.outputs.version }}
+      notes-digest: ${{ needs.plan.outputs.notes-digest }}
+      package-id: ${{ needs.package.outputs.id }}
+      digest: ${{ needs.package.outputs.digest }}
+
+  homebrew:
+    needs: [plan, publish]
+    if: needs.publish.outputs.state == 'complete' && needs.publish.outputs.inspected-binding == needs.plan.outputs.binding
     permissions:
       contents: read
-
-    steps:
-      - name: Create Homebrew release bot token
-        id: homebrew-release-bot
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-        with:
-          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
-          owner: putdotio
-          repositories: |
-            putio-cli
-            homebrew-tap
-          permission-contents: write
-
-      - name: Resolve Homebrew release bot user ID
-        id: homebrew-release-bot-user
-        shell: bash
-        env:
-          GH_TOKEN: ${{ steps.homebrew-release-bot.outputs.token }}
-          APP_SLUG: ${{ steps.homebrew-release-bot.outputs.app-slug }}
-        run: |
-          set -euo pipefail
-          user_id="$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)"
-          if [[ ! "$user_id" =~ ^[0-9]+$ ]]; then
-            echo "failed to resolve numeric bot user id for ${APP_SLUG}[bot]" >&2
-            exit 1
-          fi
-          echo "user_id=${user_id}" >> "$GITHUB_OUTPUT"
-
-      - name: Release to Homebrew tap
-        uses: Justintime50/homebrew-releaser@454cc0d45a99949c9ea0bd9f03e6309df1617628 # v4.0.0
-        with:
-          homebrew_owner: putdotio
-          homebrew_tap: homebrew-tap
-          github_token: ${{ steps.homebrew-release-bot.outputs.token }}
-          commit_owner: ${{ steps.homebrew-release-bot.outputs.app-slug }}[bot]
-          commit_email: ${{ steps.homebrew-release-bot-user.outputs.user_id }}+${{ steps.homebrew-release-bot.outputs.app-slug }}[bot]@users.noreply.github.com
-          branch: main
-          formula_folder: Formula
-          version: ${{ needs.release.outputs.release_tag }}
-          install: 'bin.install "putio"'
-          test: |
-            output = shell_output("#{bin}/putio version")
-            assert_match "putio", output
-            assert_match version.to_s, output
-          target_darwin_arm64: true
-          target_linux_amd64: true
-          skip_checksum: true
-          ignore_warnings: true
-
-      - name: Verify Homebrew tap points at the release
-        env:
-          GH_TOKEN: ${{ steps.homebrew-release-bot.outputs.token }}
-          RELEASE_TAG: ${{ needs.release.outputs.release_tag }}
-          RELEASE_VERSION: ${{ needs.release.outputs.release_version }}
-        run: |
-          set -euo pipefail
-          formula="$(gh api repos/putdotio/homebrew-tap/contents/Formula/putio-cli.rb --jq .content | base64 --decode)"
-          grep -Fq "/archive/refs/tags/${RELEASE_TAG}.tar.gz" <<<"$formula"
-          grep -Fq "/releases/download/${RELEASE_TAG}/putio-cli-${RELEASE_VERSION}-darwin-arm64.tar.gz" <<<"$formula"
-          grep -Fq "/releases/download/${RELEASE_TAG}/putio-cli-${RELEASE_VERSION}-linux-amd64.tar.gz" <<<"$formula"
+      attestations: read
+      id-token: write
+    uses: uinaf/.github/.github/workflows/update-formula.yml@de91f82ca8770a9c343aa075d288ddf077b9b587 # v6.4.1
+    with:
+      policy: ${{ needs.plan.outputs.policy }}
+      notes-id: ${{ needs.plan.outputs.notes-id }}
+      binding: ${{ needs.publish.outputs.inspected-binding }}
+      version: ${{ needs.plan.outputs.version }}

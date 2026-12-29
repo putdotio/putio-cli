@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "tracks": [
+    {
+      "name": "stable",
+      "prefix": "v",
+      "preset": "conventionalcommits",
+      "patch": [],
+      "preOne": false,
+      "latest": true,
+      "title": "{tag}",
+      "notes": "commits",
+      "manifest": "{archive}.sha256",
+      "assets": [
+        "putio-cli-{version}-darwin-arm64.tar.gz",
+        "putio-cli-{version}-linux-amd64.tar.gz",
+        "putio-cli-{version}-windows-amd64.zip"
+      ],
+      "package": "@putdotio/cli",
+      "destination": "tap",
+      "formula": [
+        { "os": "macos", "arch": "arm", "archive": "putio-cli-{version}-darwin-arm64.tar.gz" },
+        { "os": "linux", "arch": "intel", "archive": "putio-cli-{version}-linux-amd64.tar.gz" }
+      ]
+    }
+  ]
+}

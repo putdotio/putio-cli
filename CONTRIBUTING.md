@@ -42,6 +42,18 @@ in [AGENTS.md](AGENTS.md#proof).
 
 Follow [`.github/pull_request_template.md`](.github/pull_request_template.md): state the outcome with one visual aid (table, diagram, or code sample) and list remaining risks or unverified behavior. Confirm `pnpm exec vp run verify` passes and update [`README.md`](README.md) and [`skills/putio-cli/SKILL.md`](skills/putio-cli/SKILL.md) when user-facing commands or output change.
 
+## Releases
+
+Keep `package.json` at `0.0.0`. On pushes to `main`, [CI](.github/workflows/ci.yml)
+uses [Wax](wax.json) to plan the next version from Git tags and stamps the npm
+package and standalone binaries during the build. After CI verifies the immutable
+GitHub release, npm and Homebrew can finish independently.
+
+For a failed delivery, keep the original run and artifacts. Inspect the tag,
+release assets, npm integrity and tap commit before rerunning failed jobs on
+that run. If a write is uncertain, reconcile it before retrying. Never move a
+tag, replace a draft or overwrite published assets. Manual dispatch only verifies.
+
 ## Effect Versions
 
 Keep `effect` and every `@effect/*` runtime and test package in [`package.json`](package.json) on one exact version (`@effect/tsgo` versions separately); `smoke:pack` fails if the packed install resolves more than one runtime. If an SDK release needs an Effect API the pinned runtime lacks, patch it in [`pnpm-workspace.yaml`](pnpm-workspace.yaml).
