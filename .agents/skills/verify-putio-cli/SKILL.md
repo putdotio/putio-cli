@@ -20,7 +20,9 @@ Each run owns one emulator on a random loopback port.
 
 For an automated check after building, run `.agents/skills/verify-putio-cli/scripts/verify.sh smoke`.
 It starts and stops its own run, signs in, approves a pending device, reads the
-account and checks both transfer outcomes. A failed step leaves evidence.
+account and checks both transfer outcomes. Before it stops putemu, it checks that
+the whole request log is there, has no unknown request or option and matches
+`requests.jsonl`. A failed step leaves evidence.
 
 ## Doctor
 
@@ -36,7 +38,7 @@ account and checks both transfer outcomes. A failed step leaves evidence.
 
 ## Evidence
 
-`.evidence/verify-putio-cli/<run>/evidence/` (gitignored) holds `run.txt` (revision, dirty-path count, binary hash), `requests.jsonl`, and one numbered directory per step: `command.txt`, then `stdout.txt`, `stderr.txt`, `exit.txt` for pipes, or `screen-<label>.txt` and `pane.txt` (`dead status`) for a PTY.
+`.evidence/verify-putio-cli/<run>/evidence/` (gitignored) holds `run.txt` (revision, dirty-path count, binary hash), `requests.jsonl`, `putemu-log.jsonl` after `smoke`, and one numbered directory per step: `command.txt`, then `stdout.txt`, `stderr.txt`, `exit.txt` for pipes, or `screen-<label>.txt` and `pane.txt` (`dead status`) for a PTY.
 
 A proof shows the action and the resulting state:
 

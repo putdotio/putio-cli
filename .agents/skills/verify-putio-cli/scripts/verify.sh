@@ -142,9 +142,10 @@ cmd_doctor() {
   check "binary has no crash-reporting DSN" "! grep -rqE 'https://[A-Za-z0-9]+@[A-Za-z0-9.-]+/[0-9]+' '$ROOT/dist'"
   check "fixture API process is ours and alive" "kill -0 '$pid' 2>/dev/null"
   check "putemu answers on 127.0.0.1:$port" "XDG_CACHE_HOME='$run/scratch' putemu log --port '$port' >/dev/null"
-  check "child env has no PUTIO_CLI_TOKEN" "! child_env '$run' | grep -q '^PUTIO_CLI_TOKEN='"
-  check "config path is inside the run" "child_env '$run' | grep -q '^PUTIO_CLI_CONFIG_PATH=$run/scratch/'"
-  check "every API URL is loopback" "! child_env '$run' | grep -E '^PUTIO_CLI_(API|UPLOAD|WEB_APP)' | grep -vq '=http://127.0.0.1:'"
+  # `grep -q` leaves early, and with pipefail that can turn an answer around.
+  check "child env has no PUTIO_CLI_TOKEN" "! child_env '$run' | grep '^PUTIO_CLI_TOKEN=' >/dev/null"
+  check "config path is inside the run" "child_env '$run' | grep '^PUTIO_CLI_CONFIG_PATH=$run/scratch/' >/dev/null"
+  check "every API URL is loopback" "! child_env '$run' | grep -E '^PUTIO_CLI_(API|UPLOAD|WEB_APP)' | grep -v '=http://127.0.0.1:' >/dev/null"
 
   return "$failed"
 }
@@ -175,6 +176,30 @@ cmd_cli() {
   echo "--- exit $code ($dir)"
   echo "--- stdout"; cat "$dir/stdout.txt"
   echo "--- stderr"; cat "$dir/stderr.txt"
+}
+
+# putemu logs a request before it replies, but prints it later. Its own log is complete once
+# the CLI exits; the capture in requests.jsonl can lag or stop.
+check_requests() {
+  local run="$1" log="$1/evidence/putemu-log.jsonl" unknown
+  XDG_CACHE_HOME="$run/scratch" putemu log --json --port "$(cat "$run/scratch/port")" >"$log"
+
+  if ! jq -se 'length > 0 and map(.number) == [range(1; length + 1)]' "$log" >/dev/null; then
+    echo "the putemu log is not complete; see $log" >&2
+    return 1
+  fi
+  unknown="$(jq -c 'select(.unknown != false or .unknown_options != [])' "$log")"
+  if [[ -n "$unknown" ]]; then
+    printf 'putemu does not know a request or option:\n%s\n' "$unknown" >&2
+    return 1
+  fi
+
+  for _ in {1..50}; do
+    jq -se --slurpfile log "$log" 'map(del(.url)) == $log' "$run/evidence/requests.jsonl" >/dev/null 2>&1 && return
+    sleep 0.1
+  done
+  echo "requests in the putemu log did not reach $run/evidence/requests.jsonl" >&2
+  return 1
 }
 
 cmd_smoke() {
@@ -215,6 +240,7 @@ cmd_smoke() {
   id="$(step fail transfers add --url 'https://fail.example/sample.mkv?reason=Source%20offline' --output json | jq -er '.transfers[0].id')"
   step error transfers watch --id "$id" --interval-seconds 1 --timeout-seconds 20 --output json |
     jq -e --argjson id "$id" '.timedOut == false and (.transfer | .id == $id and .status == "ERROR" and .error_message == "Source offline" and .file_id == null)' >/dev/null
+  check_requests "$(run_dir)"
   jq -se '
     all(.[]; .unknown == false and .unknown_options == []) and
     ([.[].operation] | index(["auth.code.check", "auth.code.link", "auth.code.check"]) != null)
