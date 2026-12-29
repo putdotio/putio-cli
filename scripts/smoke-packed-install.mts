@@ -730,19 +730,19 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, handler);
 }
 
-const selectArchive = () => {
+const selectArchive = (installDir: string) => {
   const args = process.argv.slice(2);
+  mkdirSync(artifactsDir, { recursive: true });
 
   if (args.length === 0) {
-    rmSync(artifactsDir, { force: true, recursive: true });
-    run("pnpm", ["pack", "--pack-destination", artifactsDir]);
-    const files = readdirSync(artifactsDir).filter((file) => file.endsWith(".tgz"));
+    run("pnpm", ["pack", "--pack-destination", installDir]);
+    const files = readdirSync(installDir).filter((file) => file.endsWith(".tgz"));
 
     if (files.length !== 1 || !files[0]) {
       throw new Error("Expected `pnpm pack` to produce one tarball.");
     }
 
-    return join(artifactsDir, files[0]);
+    return join(installDir, files[0]);
   }
 
   const [flag, ...paths] = args;
@@ -763,8 +763,6 @@ const selectArchive = () => {
     throw new Error("Pass exactly one CLI tarball to test:archive.");
   }
 
-  mkdirSync(artifactsDir, { recursive: true });
-
   return resolve(file);
 };
 
@@ -775,7 +773,7 @@ try {
   installDir = mkdtempSync(join(tmpdir(), "putio-cli-install-"));
   createdInstallDir = installDir;
   configPath = join(installDir, "putio-config.json");
-  const tarball = selectArchive();
+  const tarball = selectArchive(installDir);
 
   execFileSync("npm", ["install", "--ignore-scripts", "--no-package-lock", "--no-save", tarball], {
     cwd: installDir,
