@@ -15,11 +15,14 @@ import {
   Schema,
 } from "effect";
 
-import { invalidAuthProfileMessage, parseAuthProfileName } from "./auth-profile.js";
+import {
+  AUTH_PROFILE_NAME_DESCRIPTION,
+  invalidAuthProfileMessage,
+  parseAuthProfileName,
+} from "./auth-profile.js";
 import type { AuthProfileName } from "./auth-profile.js";
 import { CONFIG_FILE_MODE } from "./constants.js";
-import type { CliConfigError } from "./config.js";
-import { CliConfig } from "./config.js";
+import { CliConfig, CliConfigError } from "./config.js";
 import { CliRuntime } from "./runtime.js";
 
 const AuthMethodSchema = Schema.Literals(["device", "token"] as const);
@@ -178,10 +181,15 @@ export const validateAuthProfileName = (
 const validateOptionalProfileName = (profile: string | undefined) =>
   profile === undefined ? Effect.undefined : validateAuthProfileName(profile);
 
-const findInvalidProfileName = (state: PutioCliConfig) =>
-  [state.default_profile, ...Object.keys(state.profiles ?? {})].find(
-    (name) => name !== undefined && Option.isNone(parseAuthProfileName(name)),
-  );
+const isInvalidProfileName = (name: string) => Option.isNone(parseAuthProfileName(name));
+
+const invalidProfileField = (state: PutioCliConfig) => {
+  if (state.default_profile !== undefined && isInvalidProfileName(state.default_profile)) {
+    return "default_profile";
+  }
+
+  return Object.keys(state.profiles ?? {}).some(isInvalidProfileName) ? "profiles" : undefined;
+};
 
 export const parsePersistedConfig = (raw: string): Result.Result<PutioCliConfig, AuthStateError> =>
   Result.flatMap(
@@ -196,11 +204,15 @@ export const parsePersistedConfig = (raw: string): Result.Result<PutioCliConfig,
         }),
     ),
     (state) => {
-      const invalidProfile = findInvalidProfileName(state);
+      const field = invalidProfileField(state);
 
-      return invalidProfile === undefined
+      return field === undefined
         ? Result.succeed(state)
-        : Result.fail(new AuthStateError({ message: invalidAuthProfileMessage(invalidProfile) }));
+        : Result.fail(
+            new AuthStateError({
+              message: `Invalid profile name in \`${field}\`. ${AUTH_PROFILE_NAME_DESCRIPTION}`,
+            }),
+          );
     },
   );
 
@@ -399,7 +411,16 @@ export const CliStateLive = Layer.effect(
         return null;
       }
 
-      return yield* Effect.fromResult(parsePersistedConfig(rawConfig));
+      return yield* Effect.fromResult(parsePersistedConfig(rawConfig)).pipe(
+        Effect.mapError(
+          (cause) =>
+            new CliConfigError({
+              cause,
+              configPath: effectiveConfigPath,
+              message: `${effectiveConfigPath}: ${cause.message}`,
+            }),
+        ),
+      );
     });
 
     const getTelemetryStatus = Effect.gen(function* () {

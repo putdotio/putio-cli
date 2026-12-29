@@ -21,7 +21,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { runCli } from "../cli.js";
 import { makeCliAppLayer } from "./app-layer.js";
-import { buildConfigPath, CliConfigLive } from "./config.js";
+import { buildConfigPath, CliConfigError, CliConfigLive } from "./config.js";
 import { handleCliCause } from "./main.js";
 import { CliRuntime, makeCliRuntime } from "./runtime.js";
 import {
@@ -476,8 +476,8 @@ describe("resolveConfigPath", () => {
 
     if (Exit.isFailure(exit)) {
       const failure = expectFailure(exit);
-      expect(failure).toBeInstanceOf(AuthStateError);
-      expect(failure.message).toBe("Stored CLI config is not valid JSON.");
+      expect(failure).toBeInstanceOf(CliConfigError);
+      expect(failure.message).toBe(`${configPath}: Stored CLI config is not valid JSON.`);
     }
   });
 
@@ -495,8 +495,10 @@ describe("resolveConfigPath", () => {
 
     if (Exit.isFailure(exit)) {
       const failure = expectFailure(exit);
-      expect(failure).toBeInstanceOf(AuthStateError);
-      expect(failure.message).toBe("Stored CLI config does not match the expected schema.");
+      expect(failure).toBeInstanceOf(CliConfigError);
+      expect(failure.message).toBe(
+        `${configPath}: Stored CLI config does not match the expected schema.`,
+      );
     }
   });
 

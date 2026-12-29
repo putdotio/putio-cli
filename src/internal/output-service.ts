@@ -308,6 +308,7 @@ export const renderTerminal = <A>(value: A, renderTerminalValue: (value: A) => s
   redactSensitiveText(renderTerminalValue(sanitizeTerminalValue(value)));
 
 const LocalizedErrorMetaSchema = Schema.Struct({
+  recoveryInstruction: Schema.optional(Schema.String),
   details: Schema.optional(Schema.Array(Schema.Tuple([Schema.String, Schema.String]))),
   hints: Schema.optional(Schema.Array(Schema.String)),
 });
@@ -376,7 +377,7 @@ const toCliErrorJson = (error: LocalizedError): CliErrorJson => {
       title: error.message,
       message: error.recoverySuggestion.description,
       recoverySuggestion: {
-        description: error.recoverySuggestion.description,
+        description: meta?.recoveryInstruction ?? error.recoverySuggestion.description,
         type: error.recoverySuggestion.type,
       },
       details: meta?.details,
