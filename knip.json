@@ -1,5 +1,11 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/index.ts", "src/bin.ts", "src/sea.ts", ".agents/skills/*/scripts/*.mjs"],
+  "entry": [
+    "src/index.ts",
+    "src/bin.ts",
+    "src/sea.ts",
+    ".agents/skills/*/scripts/*.mjs",
+    ".github/test-installed.mjs"
+  ],
   "ignoreDependencies": ["@effect/language-service", "@effect/platform-node-shared", "postject"]
 }
