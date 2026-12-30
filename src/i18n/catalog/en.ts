@@ -134,6 +134,7 @@ export const en = {
       config: {
         title: "Configuration error",
         repairHint: "Repair the config file and retry the command.",
+        readHint: "Check that the path points to a file and that you have read permissions.",
         resetHint: "To start over, move the file aside and run `putio auth login`.",
         message: "The CLI configuration is invalid or incomplete.",
         envHint: "Check the relevant `PUTIO_CLI_*` environment variables and try again.",

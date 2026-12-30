@@ -404,7 +404,15 @@ export const CliStateLive = Layer.effect(
 
       const rawConfig = yield* fs.readFileString(effectiveConfigPath, "utf8").pipe(
         Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(null)),
-        Effect.mapError(toAuthStateError(`Unable to read CLI config at ${effectiveConfigPath}.`)),
+        Effect.mapError(
+          (cause) =>
+            new CliConfigError({
+              cause,
+              configPath: effectiveConfigPath,
+              unreadable: true,
+              message: `Unable to read CLI config at ${effectiveConfigPath}.`,
+            }),
+        ),
       );
 
       if (rawConfig === null) {

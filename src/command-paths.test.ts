@@ -307,6 +307,31 @@ describe("auth", () => {
     expect(api.requests).toEqual([]);
   });
 
+  it("explains how to recover when the config path cannot be read", async () => {
+    const configPath = await mkdtemp(join(tmpdir(), "putio-cli-config-directory-"));
+
+    try {
+      const run = await runPutio(api, ["whoami", "--output", "json"], {
+        env: { PUTIO_CLI_CONFIG_PATH: configPath, PUTIO_CLI_TOKEN: undefined },
+      });
+
+      expect(run.exitCode).toBe(1);
+      expect(stderrJson(run).error).toMatchObject({
+        title: "Configuration error",
+        message: `Unable to read CLI config at ${configPath}.`,
+        recoverySuggestion: { description: expect.stringContaining("read permissions") },
+        hints: [
+          expect.stringContaining("read permissions"),
+          expect.stringContaining("putio auth login"),
+        ],
+      });
+      expect(run.crashReports).toEqual([]);
+      expect(api.requests).toEqual([]);
+    } finally {
+      await rm(configPath, { recursive: true });
+    }
+  });
+
   it("reports an invalid API base URL as a configuration error", async () => {
     const run = await runPutio(api, ["whoami", "--output", "json"], {
       env: { PUTIO_CLI_API_BASE_URL: "not-a-url" },

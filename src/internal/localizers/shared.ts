@@ -260,20 +260,25 @@ const configLocalizer: MatchConditionLocalizer<unknown> = {
     isPlainRecord(error) &&
     (Predicate.isTagged(error, "CliConfigError") ||
       Predicate.isTagged(error, "PutioConfigurationError")),
-  localize: (error) => ({
-    message: translate("cli.error.config.title"),
-    recoverySuggestion: {
-      type: "instruction",
-      description: getNestedErrorMessage(error) ?? translate("cli.error.config.message"),
-    },
-    meta:
-      isPlainRecord(error) && Predicate.isTagged(error, "CliConfigError") && "configPath" in error
+  localize: (error) => {
+    const fileError =
+      isPlainRecord(error) && Predicate.isTagged(error, "CliConfigError") && "configPath" in error;
+
+    const instruction =
+      fileError && "unreadable" in error && error.unreadable === true
+        ? translate("cli.error.config.readHint")
+        : translate("cli.error.config.repairHint");
+
+    return {
+      message: translate("cli.error.config.title"),
+      recoverySuggestion: {
+        type: "instruction",
+        description: getNestedErrorMessage(error) ?? translate("cli.error.config.message"),
+      },
+      meta: fileError
         ? {
-            recoveryInstruction: translate("cli.error.config.repairHint"),
-            hints: [
-              translate("cli.error.config.repairHint"),
-              translate("cli.error.config.resetHint"),
-            ],
+            recoveryInstruction: instruction,
+            hints: [instruction, translate("cli.error.config.resetHint")],
           }
         : {
             hints: [
@@ -281,7 +286,8 @@ const configLocalizer: MatchConditionLocalizer<unknown> = {
               translate("cli.error.config.configHint"),
             ],
           },
-  }),
+    };
+  },
 };
 
 const genericLocalizer: GenericErrorLocalizer = {
