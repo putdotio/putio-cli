@@ -70,6 +70,16 @@ step_dir() {
   echo "$dir"
 }
 
+require_putemu() {
+  local min="$1" output version
+  output="$(putemu --version 2>/dev/null)" || { echo "putemu ${min} or newer required; putemu not found" >&2; return 1; }
+  version="${output#putemu }"
+  if [ "$output" = "$version" ] || ! awk -v min="$min" -v found="$version" 'BEGIN { if (found !~ /^[0-9]+\.[0-9]+\.[0-9]+$/) exit 1; split(min, m, "."); split(found, v, "."); exit !(v[1]+0 > m[1]+0 || (v[1]+0 == m[1]+0 && (v[2]+0 > m[2]+0 || (v[2]+0 == m[2]+0 && v[3]+0 >= m[3]+0)))) }'; then
+    echo "putemu ${min} or newer required; found ${output:-nothing}" >&2
+    return 1
+  fi
+}
+
 putemu_output() {
   local run="$1" started
   IFS= read -r started
@@ -83,10 +93,11 @@ cmd_start() {
     usage >&2
     exit 2
   fi
-  if ! command -v putemu >/dev/null || ! command -v jq >/dev/null; then
+  if ! command -v jq >/dev/null; then
     echo "run: brew install putdotio/tap/putemu jq" >&2
     exit 1
   fi
+  require_putemu 0.11.0 || exit 1
 
   local id
   id="$(date +%Y%m%d-%H%M%S)-$$"
