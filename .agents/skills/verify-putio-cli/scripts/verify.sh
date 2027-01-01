@@ -97,7 +97,10 @@ cmd_start() {
     echo "run: brew install putdotio/tap/putemu jq" >&2
     exit 1
   fi
-  require_putemu 0.11.0 || exit 1
+  local min
+  min="$(tr -d '[:space:]' < "$ROOT/.putemu-version")"
+  [[ -n "$min" ]] || { echo ".putemu-version is empty" >&2; exit 1; }
+  require_putemu "$min" || exit 1
 
   local id
   id="$(date +%Y%m%d-%H%M%S)-$$"

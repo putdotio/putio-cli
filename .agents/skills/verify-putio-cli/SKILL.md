@@ -16,7 +16,7 @@ Ready means `doctor` passes.
 
 Install [putemu](https://github.com/putdotio/putio-emulator) and jq with
 `brew install putdotio/tap/putemu jq`; [verify.sh](scripts/verify.sh) checks the
-minimum putemu version. PTY steps also need tmux.
+minimum in [.putemu-version](../../../.putemu-version). PTY steps also need tmux.
 Each run owns one emulator on a random loopback port.
 
 For an automated check after building, run `.agents/skills/verify-putio-cli/scripts/verify.sh smoke`.
