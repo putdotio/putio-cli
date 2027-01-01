@@ -3,8 +3,7 @@
 ## Setup
 
 Use the Node version in [`.node-version`](.node-version), then install
-dependencies and the tracked Git hooks. Pre-push runs the same `verify` gate as
-CI.
+dependencies and the tracked Git hooks.
 
 ```bash
 pnpm exec vp install
