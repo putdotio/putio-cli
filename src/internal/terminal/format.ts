@@ -40,3 +40,5 @@ export const formatPercent = (value: number | null | undefined): string =>
 
 export const formatNullable = (value: string | null | undefined): string =>
   value && value.length > 0 ? value : "—";
+
+export const planted = "unused";

@@ -58,7 +58,7 @@ jobs:
       # Slow: these run before a release and on manual runs. The `native` job
       # builds and checks the binaries before a release.
       - name: Pin Node to the engines minimum
-        if: github.event_name != 'pull_request'
+        if: "!cancelled()"
         id: engines
         run: |
           set -euo pipefail
@@ -71,7 +71,7 @@ jobs:
           echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
 
       - name: Confirm Node version
-        if: github.event_name != 'pull_request'
+        if: "!cancelled()"
         env:
           EXPECTED_NODE_VERSION: ${{ steps.engines.outputs.version }}
         run: |
@@ -83,11 +83,11 @@ jobs:
           fi
 
       - name: Run tests on the engines minimum
-        if: github.event_name != 'pull_request'
+        if: "!cancelled()"
         run: vp test run
 
       - name: Smoke-test the packed install on the engines minimum
-        if: github.event_name != 'pull_request'
+        if: "!cancelled()"
         run: vp run smoke:pack
 
   package:
