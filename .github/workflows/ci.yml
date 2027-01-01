@@ -10,7 +10,7 @@ on:
 
 # Pull request runs cancel superseded runs. Push and dispatch runs share one
 # group so release jobs never overlap, and queue every pending run instead of
-# replacing it, so each pushed range is scanned. GitHub rejects `queue: max`
+# replacing it, so each plan sees the release before it. GitHub rejects `queue: max`
 # with `cancel-in-progress: true`, so both follow the event.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -20,9 +20,16 @@ concurrency:
 permissions: {}
 
 jobs:
+  # Main runs the checks and the release only when Wax finds a version to publish.
+  plan:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: uinaf/.github/.github/workflows/plan-track.yml@7bad01c088c03dc82299fc1cd9f7cb1a2f87b7ff # v6.4.2
+
   verify:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
-    name: Verify CLI
+    needs: plan
+    if: "!cancelled() && (github.event_name != 'push' || needs.plan.outputs.version != '')"
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 20
     permissions:
@@ -48,21 +55,10 @@ jobs:
       - if: ${{ !cancelled() }}
         uses: putdotio/.github/.github/actions/scan@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
 
-  verify-engines-minimum:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
-    name: Verify CLI on the engines minimum
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 20
-    permissions:
-      contents: read
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
+      # Slow: these run before a release and on manual runs. The `native` job
+      # builds and checks the binaries before a release.
       - name: Pin Node to the engines minimum
+        if: github.event_name != 'pull_request'
         id: engines
         run: |
           set -euo pipefail
@@ -74,13 +70,15 @@ jobs:
           echo "${BASH_REMATCH[1]}" > .node-version
           echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Vite+
+      - name: Set up Vite+ on the engines minimum
+        if: github.event_name != 'pull_request'
         uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
         with:
           node-version-file: ".node-version"
-          cache: true
+          cache: false
 
       - name: Confirm Node version
+        if: github.event_name != 'pull_request'
         env:
           EXPECTED_NODE_VERSION: ${{ steps.engines.outputs.version }}
         run: |
@@ -91,50 +89,16 @@ jobs:
             exit 1
           fi
 
-      - name: Run tests
+      - name: Run tests on the engines minimum
+        if: github.event_name != 'pull_request'
         run: vp test run
 
-      - name: Smoke-test the packed install
+      - name: Smoke-test the packed install on the engines minimum
+        if: github.event_name != 'pull_request'
         run: vp run smoke:pack
 
-  verify-windows-sea:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
-    name: Verify Windows SEA binary
-    runs-on: windows-2025
-    timeout-minutes: 30
-    permissions:
-      contents: read
-
-    steps:
-      - name: Preserve LF patch files
-        shell: pwsh
-        run: git config --global core.autocrlf false
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Vite+
-        uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
-        with:
-          node-version-file: ".node-version"
-          cache: true
-
-      - name: Build SEA binary
-        run: vp run build:sea
-
-      - name: Verify SEA binary
-        run: vp run verify:sea
-
-  plan:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [verify, verify-engines-minimum, verify-windows-sea]
-    permissions:
-      contents: read
-    uses: uinaf/.github/.github/workflows/plan-track.yml@7bad01c088c03dc82299fc1cd9f7cb1a2f87b7ff # v6.4.2
-
   package:
-    needs: plan
+    needs: [plan, verify]
     if: needs.plan.outputs.version != ''
     runs-on: ubuntu-26.04
     timeout-minutes: 20
@@ -193,7 +157,7 @@ jobs:
           if-no-files-found: error
 
   native:
-    needs: plan
+    needs: [plan, verify]
     if: needs.plan.outputs.version != ''
     strategy:
       fail-fast: false

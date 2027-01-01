@@ -46,8 +46,11 @@ Follow [`.github/pull_request_template.md`](.github/pull_request_template.md): s
 
 Keep `package.json` at `0.0.0`. On pushes to `main`, [CI](.github/workflows/ci.yml)
 uses [Wax](wax.json) to plan the next version from Git tags and stamps the npm
-package and standalone binaries during the build. After CI verifies the immutable
-GitHub release, npm and Homebrew can finish independently.
+package and standalone binaries during the build. When there is a version to
+publish, CI first runs `verify`, then the tests and packed install on the oldest
+supported Node, and then builds and checks each binary. Pull requests run only
+`verify`. After CI verifies the immutable GitHub release, npm and Homebrew can
+finish independently.
 
 For a failed delivery, keep the original run and artifacts. Inspect the tag,
 release assets, npm integrity and tap commit before rerunning failed jobs on
