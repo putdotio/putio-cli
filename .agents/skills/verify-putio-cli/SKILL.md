@@ -14,13 +14,13 @@ Every run is a **sandbox**: scratch `HOME` and config, a fixture put.io API on `
 
 Ready means `doctor` passes.
 
-Install [putemu](https://github.com/putdotio/putio-emulator) and jq with
-`brew install putdotio/tap/putemu jq`. PTY steps also need tmux.
+Install [putilator](https://github.com/putdotio/putio-emulator) and jq with
+`brew install putdotio/tap/putilator jq`. PTY steps also need tmux.
 Each run owns one emulator on a random loopback port.
 
 For an automated check after building, run `.agents/skills/verify-putio-cli/scripts/verify.sh smoke`.
 It starts and stops its own run, signs in, approves a pending device, reads the
-account and checks both transfer outcomes. Before it stops putemu, it checks that
+account and checks both transfer outcomes. Before it stops putilator, it checks that
 the whole request log is there, has no unknown request or option and matches
 `requests.jsonl`. A failed step leaves evidence.
 
@@ -30,7 +30,7 @@ the whole request log is there, has no unknown request or option and matches
 
 ## Drive
 
-- `verify.sh cli <name> -- <args>` runs the binary without a TTY, the agent and script path. Stdin passes through: `printf putemu-token | verify.sh cli login -- auth login --token-stdin --output json`.
+- `verify.sh cli <name> -- <args>` runs the binary without a TTY, the agent and script path. Stdin passes through: `printf putilator-token | verify.sh cli login -- auth login --token-stdin --output json`.
 - `verify.sh pty start <name> -- <args>` runs it in a real PTY (a private tmux server per run), the human path: prompts, hidden input, loaders, terminal rendering. Then `pty wait <regex> [secs]`, `pty send <text>`, `pty key Enter`, `pty capture [label]`.
 - `verify.sh config` prints the scratch config without tokens and its file mode. `verify.sh requests` shows route templates and flags unknown requests and options.
 
@@ -38,7 +38,7 @@ the whole request log is there, has no unknown request or option and matches
 
 ## Evidence
 
-`.evidence/verify-putio-cli/<run>/evidence/` (gitignored) holds `run.txt` (revision, dirty-path count, binary hash), `requests.jsonl`, `putemu-log.jsonl` after `smoke`, and one numbered directory per step: `command.txt`, then `stdout.txt`, `stderr.txt`, `exit.txt` for pipes, or `screen-<label>.txt` and `pane.txt` (`dead status`) for a PTY.
+`.evidence/verify-putio-cli/<run>/evidence/` (gitignored) holds `run.txt` (revision, dirty-path count, binary hash), `requests.jsonl`, `putilator-log.jsonl` after `smoke`, and one numbered directory per step: `command.txt`, then `stdout.txt`, `stderr.txt`, `exit.txt` for pipes, or `screen-<label>.txt` and `pane.txt` (`dead status`) for a PTY.
 
 A proof shows the action and the resulting state:
 

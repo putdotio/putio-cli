@@ -8,7 +8,7 @@ For `https://fail.example/sample.mkv?reason=Source%20offline`, expect `ERROR`,
 ## Driving it with verify.sh
 
 Start a [fresh run](./README.md) with `verify.sh start` and `verify.sh doctor`.
-Sign in with `printf putemu-token | verify.sh cli login -- auth login --token-stdin --output json`.
+Sign in with `printf putilator-token | verify.sh cli login -- auth login --token-stdin --output json`.
 Run `verify.sh cli add -- transfers add --url https://example.invalid/sample.mkv --output json`.
 Replace `ID` with `transfers[0].id` and start the watch immediately.
 

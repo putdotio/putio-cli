@@ -9,7 +9,7 @@ BIN="$ROOT/dist/bin.mjs"
 usage() {
   cat <<'EOF'
 usage: verify.sh <command>
-  start                     new isolated run: scratch HOME/config, putemu on loopback
+  start                     new isolated run: scratch HOME/config, putilator on loopback
   smoke                     check login, account reads and transfer outcomes in a fresh run
   doctor                    read-only health check of the current run; exits 1 on any failure
   cli <name> -- <args...>   run the built binary without a TTY; stdin passes through
@@ -19,7 +19,7 @@ usage: verify.sh <command>
   pty wait <regex> [secs]   wait until the screen matches (default 10s); exits 1 on timeout
   pty capture [label]       save the screen (screen-<label>.txt) and pane state as evidence, print them
   config                    print the redacted scratch config and its mode
-  requests                  print the putemu request log
+  requests                  print the putilator request log
   stop                      stop what this run started, delete scratch, keep evidence
 Select a run with VERIFY_RUN=<id>; default is the latest run.
 EOF
@@ -70,7 +70,7 @@ step_dir() {
   echo "$dir"
 }
 
-putemu_output() {
+putilator_output() {
   local run="$1" started
   IFS= read -r started
   jq -er '.url | capture("^http://127\\.0\\.0\\.1:(?<port>[0-9]+)$").port' <<<"$started" >"$run/scratch/port"
@@ -79,12 +79,12 @@ putemu_output() {
 
 cmd_start() {
   [[ -f "$BIN" ]] || { echo "missing $BIN; run: pnpm exec vp run build" >&2; exit 1; }
-  if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --putemu ) ]]; then
+  if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --putilator ) ]]; then
     usage >&2
     exit 2
   fi
-  if ! command -v putemu >/dev/null || ! command -v jq >/dev/null; then
-    echo "run: brew install putdotio/tap/putemu jq" >&2
+  if ! command -v putilator >/dev/null || ! command -v jq >/dev/null; then
+    echo "run: brew install putdotio/tap/putilator jq" >&2
     exit 1
   fi
 
@@ -94,8 +94,8 @@ cmd_start() {
   mkdir -p "$run/scratch/home/.config" "$run/scratch/tmp" "$run/evidence"
 
   mkfifo "$run/scratch/events"
-  putemu_output "$run" <"$run/scratch/events" >"$run/evidence/requests.jsonl" 2>"$run/scratch/events.log" &
-  XDG_CACHE_HOME="$run/scratch" putemu start --json --port 0 \
+  putilator_output "$run" <"$run/scratch/events" >"$run/evidence/requests.jsonl" 2>"$run/scratch/events.log" &
+  XDG_CACHE_HOME="$run/scratch" putilator start --json --port 0 \
     >"$run/scratch/events" 2>"$run/scratch/fixture.log" &
   local pid=$!
   echo "$pid" >"$run/scratch/fixture.pid"
@@ -113,7 +113,7 @@ cmd_start() {
 
   {
     echo "revision: $(git -C "$ROOT" rev-parse HEAD)"
-    putemu --version
+    putilator --version
     echo "dirty: $(git -C "$ROOT" status --porcelain | wc -l | tr -d ' ') paths"
     echo "binary_sha256: $(shasum -a 256 "$BIN" | cut -d' ' -f1)"
     echo "started: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -141,7 +141,7 @@ cmd_doctor() {
   check "binary built after the last src change" "[[ -z \"\$(find '$ROOT/src' -newer '$BIN' -type f | head -1)\" ]]"
   check "binary has no crash-reporting DSN" "! grep -rqE 'https://[A-Za-z0-9]+@[A-Za-z0-9.-]+/[0-9]+' '$ROOT/dist'"
   check "fixture API process is ours and alive" "kill -0 '$pid' 2>/dev/null"
-  check "putemu answers on 127.0.0.1:$port" "XDG_CACHE_HOME='$run/scratch' putemu log --port '$port' >/dev/null"
+  check "putilator answers on 127.0.0.1:$port" "XDG_CACHE_HOME='$run/scratch' putilator log --port '$port' >/dev/null"
   # `grep -q` leaves early, and with pipefail that can turn an answer around.
   check "child env has no PUTIO_CLI_TOKEN" "! child_env '$run' | grep '^PUTIO_CLI_TOKEN=' >/dev/null"
   check "config path is inside the run" "child_env '$run' | grep '^PUTIO_CLI_CONFIG_PATH=$run/scratch/' >/dev/null"
@@ -178,19 +178,19 @@ cmd_cli() {
   echo "--- stderr"; cat "$dir/stderr.txt"
 }
 
-# putemu logs a request before it replies, but prints it later. Its own log is complete once
+# putilator logs a request before it replies, but prints it later. Its own log is complete once
 # the CLI exits; the capture in requests.jsonl can lag or stop.
 check_requests() {
-  local run="$1" log="$1/evidence/putemu-log.jsonl" unknown
-  XDG_CACHE_HOME="$run/scratch" putemu log --json --port "$(cat "$run/scratch/port")" >"$log"
+  local run="$1" log="$1/evidence/putilator-log.jsonl" unknown
+  XDG_CACHE_HOME="$run/scratch" putilator log --json --port "$(cat "$run/scratch/port")" >"$log"
 
   if ! jq -se 'length > 0 and map(.number) == [range(1; length + 1)]' "$log" >/dev/null; then
-    echo "the putemu log is not complete; see $log" >&2
+    echo "the putilator log is not complete; see $log" >&2
     return 1
   fi
   unknown="$(jq -c 'select(.unknown != false or .unknown_options != [])' "$log")"
   if [[ -n "$unknown" ]]; then
-    printf 'putemu does not know a request or option:\n%s\n' "$unknown" >&2
+    printf 'putilator does not know a request or option:\n%s\n' "$unknown" >&2
     return 1
   fi
 
@@ -198,7 +198,7 @@ check_requests() {
     jq -se --slurpfile log "$log" 'map(del(.url)) == $log' "$run/evidence/requests.jsonl" >/dev/null 2>&1 && return
     sleep 0.1
   done
-  echo "requests in the putemu log did not reach $run/evidence/requests.jsonl" >&2
+  echo "requests in the putilator log did not reach $run/evidence/requests.jsonl" >&2
   return 1
 }
 
@@ -216,7 +216,7 @@ cmd_smoke() {
     cat "$evidence"/*-"$name"/stdout.txt
   }
 
-  printf putemu-token | step login auth login --token-stdin --output json | jq -e '.authenticated' >/dev/null
+  printf putilator-token | step login auth login --token-stdin --output json | jq -e '.authenticated' >/dev/null
   step device auth login --profile tv --timeout-seconds 20 --output json >/dev/null &
   pid=$!
   for _ in {1..100}; do

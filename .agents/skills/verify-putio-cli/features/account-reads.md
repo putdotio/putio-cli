@@ -4,7 +4,7 @@ A user checks who they are signed in as, where the auth comes from, and lists fi
 
 ## Driving it with verify.sh
 
-Preconditions: a fresh run. For signed-in steps, first `printf putemu-token | verify.sh cli login-stdin -- auth login --token-stdin --output json`.
+Preconditions: a fresh run. For signed-in steps, first `printf putilator-token | verify.sh cli login-stdin -- auth login --token-stdin --output json`.
 
 - **Signed out.** Before login: `verify.sh cli whoami-anon -- whoami --output json`. Exit `1`; stderr JSON `error.message` names `PUTIO_CLI_TOKEN` and `putio auth login`.
 - **Who am I.** `verify.sh cli whoami -- whoami --output json`. Exit `0`; stdout `auth.source` is `config` and `info.username` is `robin`; `verify.sh requests` shows `GET /v2/account/info` with status `200`.
