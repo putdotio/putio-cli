@@ -15,8 +15,7 @@ Every run is a **sandbox**: scratch `HOME` and config, a fixture put.io API on `
 Ready means `doctor` passes.
 
 Install [putemu](https://github.com/putdotio/putio-emulator) and jq with
-`brew install putdotio/tap/putemu jq`; [verify.sh](scripts/verify.sh) checks the
-minimum in [.putemu-version](../../../.putemu-version). PTY steps also need tmux.
+`brew install putdotio/tap/putemu jq`. PTY steps also need tmux.
 Each run owns one emulator on a random loopback port.
 
 For an automated check after building, run `.agents/skills/verify-putio-cli/scripts/verify.sh smoke`.
