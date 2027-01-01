@@ -32,18 +32,20 @@
   "scripts": {
     "build": "vp pack",
     "build:sea": "node ./scripts/build-sea.mts",
-    "check": "effect-tsgo vp check .",
+    "check": "effect-tsgo vp check",
+    "format": "vp fmt",
     "check:architecture": "node ./scripts/check-architecture.mts",
-    "check:dead-code": "knip",
+    "knip": "knip",
     "coverage": "vp test run --coverage",
     "dev": "vp pack --watch",
     "prepack": "vp pack",
+    "prepare": "vp config --no-agent",
     "skills:lint": "skillcheck lint && skillcheck lint --root .agents",
     "smoke:pack": "node ./scripts/smoke-packed-install.mts",
-    "test": "vp test",
+    "test": "vp test run",
     "test:archive": "node ./scripts/smoke-packed-install.mts --archive",
     "verify:sea": "node ./scripts/verify-sea.mjs",
-    "verify": "node ./scripts/check-architecture.mts && knip && effect-tsgo vp check . && vp run skills:lint && vp run smoke:pack && vp test run --coverage"
+    "verify": "vp run ready"
   },
   "dependencies": {
     "@effect/platform-node": "4.2.2",
@@ -66,7 +68,6 @@
     "knip": "6.59.0",
     "postject": "^1.0.0-alpha.6",
     "typescript": "^7.0.2",
-    "vite": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:"
   },

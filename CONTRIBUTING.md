@@ -2,12 +2,11 @@
 
 ## Setup
 
-Use the Node version in [`.node-version`](.node-version), then install
-dependencies and the tracked Git hooks.
+Use the Node version in [`.node-version`](.node-version). Installing also sets
+up the commit hook, which formats and lints staged files.
 
 ```bash
-pnpm exec vp install
-pnpm exec vp config
+pnpm install
 ```
 
 ## Run Locally
