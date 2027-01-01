@@ -4,7 +4,7 @@
 
 ## Driving it with verify.sh
 
-Preconditions: a fresh run, signed in with `printf putemu-token | verify.sh cli login-stdin -- auth login --token-stdin --output json`.
+Preconditions: a fresh run, signed in with `printf putilator-token | verify.sh cli login-stdin -- auth login --token-stdin --output json`.
 
 - **Execute.** `verify.sh cli sdk-call -- sdk call --operation account.getInfo --args '[]' --execute --output json`. Exit `0`; stdout carries the fixture account; `verify.sh requests` shows `GET /v2/account/info`.
 - **Dry run.** `verify.sh cli sdk-call-dry-run -- sdk call --operation files.list --args '[0]' --dry-run --output json`. Exit `0`; `verify.sh requests` shows no new request.
@@ -13,4 +13,4 @@ Preconditions: a fresh run, signed in with `printf putemu-token | verify.sh cli 
 ## Gotchas
 
 - Count requests before and after each step; "no new request" is the proof for dry runs and invalid args.
-- For a `501`, check `verify.sh requests` for an operation or option that putemu does not support.
+- For a `501`, check `verify.sh requests` for an operation or option that putilator does not support.
