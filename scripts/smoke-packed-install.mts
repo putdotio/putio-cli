@@ -819,6 +819,18 @@ try {
   });
 
   decodeCommand(JSON.parse(describeOutput));
+
+  execFileSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "--eval",
+      `await import("@putdotio/cli");
+       await import("@putdotio/cli/package.json", { with: { type: "json" } });
+       import.meta.resolve("@putdotio/cli/bin");`,
+    ],
+    { cwd: installDir, encoding: "utf8", stdio: "pipe", timeout: commandTimeoutMs },
+  );
   smokeAuthProfiles(binaryPath);
 
   const effectInventory = Schema.decodeUnknownSync(NpmPackageInventory)(
@@ -935,6 +947,7 @@ try {
           "packaged-install",
           "version",
           "describe",
+          "public-exports",
           "single-effect-runtime",
           "authenticated-sdk-request",
           "malformed-http-metadata",
