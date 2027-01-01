@@ -102,8 +102,16 @@ export default defineConfig({
       },
     },
   },
+  run: {
+    tasks: {
+      ready: {
+        command: [],
+        dependsOn: ["check:architecture", "knip", "check", "skills:lint", "smoke:pack", "coverage"],
+      },
+    },
+  },
   staged: {
-    "*.{js,ts,tsx,mjs,cjs,mts,cts}": "effect-tsgo vp check --fix",
+    "*": "effect-tsgo vp check --fix",
   },
   test: {
     exclude: [
