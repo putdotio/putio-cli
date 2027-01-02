@@ -16,6 +16,8 @@
     "putio": "./dist/bin.mjs"
   },
   "files": [
+    "assets/icon.png",
+    "CONTRIBUTING.md",
     "dist",
     "skills"
   ],
