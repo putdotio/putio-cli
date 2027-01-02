@@ -792,9 +792,11 @@ try {
   const binaryPath = join(installDir, "node_modules", ".bin", "putio");
 
   const packageDir = join(installDir, "node_modules/@putdotio/cli");
+
   for (const file of ["CONTRIBUTING.md", "assets/icon.png"]) {
     assert(statSync(join(packageDir, file)).size > 0, `Empty README dependency: ${file}`);
   }
+
   const installed = decodeManifest(
     JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")),
   );
